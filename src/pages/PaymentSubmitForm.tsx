@@ -7,6 +7,19 @@ import { createPaymentReceipt } from '../features/payments/api/receipts';
 import { usePublicPaymentEvent } from '../features/payments/hooks/usePublicPaymentEvent';
 import { useObjectUrl } from '../hooks/useObjectUrl';
 import { useStudentAuth } from '../context/StudentAuthContext';
+import { prepareReceiptFile, ReceiptFileError } from '../features/payments/model/receiptFile';
+
+/** Turns a failed upload into something a student can act on. */
+function uploadErrorMessage(err: unknown): string {
+  if (!axios.isAxiosError(err)) return 'Something went wrong. Please try again.';
+  if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT') {
+    return 'The upload took too long. Check your internet connection and try again.';
+  }
+  if (!err.response) return "Your receipt didn't upload. Check your internet connection and try again.";
+  if (err.response.status === 401) return 'Your sign-in has expired. Sign out, sign in again, then upload your receipt.';
+  if (err.response.status === 413) return 'That picture is too large. Take a screenshot of the receipt and upload that instead.';
+  return err.response.data?.error ?? 'Something went wrong. Please try again.';
+}
 
 const LEVELS: Level[] = ['100L', '200L', '300L', '400L', '500L', 'Postgrad'];
 
@@ -21,6 +34,9 @@ export default function PaymentSubmitForm() {
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const previewUrl = useObjectUrl(receiptFile);
   const [submitting, setSubmitting] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const submitInFlight = useRef(false);
@@ -31,10 +47,21 @@ export default function PaymentSubmitForm() {
     }
   }, [event, slug, navigate]);
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    setReceiptFile(file);
+    setError('');
+    setPreviewFailed(false);
+    setPreparing(true);
+    try {
+      setReceiptFile(await prepareReceiptFile(file));
+    } catch (err: unknown) {
+      setReceiptFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setError(err instanceof ReceiptFileError ? err.message : "We couldn't open that file. Take a screenshot of the receipt and upload the screenshot.");
+    } finally {
+      setPreparing(false);
+    }
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>): Promise<void> {
@@ -49,9 +76,10 @@ export default function PaymentSubmitForm() {
 
     submitInFlight.current = true;
     setSubmitting(true);
+    setProgress(0);
     try {
       const receipt = await createPaymentReceipt({
-        eventId: event.id, level: level || undefined, receipt: receiptFile, studentToken: token,
+        eventId: event.id, level: level || undefined, receipt: receiptFile, studentToken: token, onProgress: setProgress,
       });
 
       navigate(`/payment/${slug}/success?id=${receipt.id}`, {
@@ -65,12 +93,13 @@ export default function PaymentSubmitForm() {
         } else if (err.response?.status === 403) {
           navigate(`/payment/${slug}/closed`, { replace: true });
         } else {
-          setError(err.response?.data?.error ?? 'Something went wrong. Please try again.');
+          setError(uploadErrorMessage(err));
         }
       } else {
-        setError('Something went wrong. Please try again.');
+        setError(uploadErrorMessage(err));
       }
     } finally {
+      setProgress(null);
       setSubmitting(false);
       submitInFlight.current = false;
     }
@@ -201,20 +230,34 @@ export default function PaymentSubmitForm() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                onChange={handleFileChange}
+                accept="image/*,.heic,.heif,application/pdf,.pdf"
+                onChange={(e) => void handleFileChange(e)}
                 className="hidden"
               />
-              {previewUrl ? (
+              {preparing ? (
+                <div role="status" className="w-full border border-dashed border-nx rounded-lg px-4 py-8 text-center bg-surface-2">
+                  <span className="inline-block w-5 h-5 border-2 border-t-transparent rounded-full animate-spin border-[color:var(--nx-accent)]" />
+                  <p className="text-sm font-medium mt-2">Getting your receipt ready…</p>
+                </div>
+              ) : previewUrl ? (
                 <div className="relative">
-                  <img
-                    src={previewUrl}
-                    alt="Receipt preview"
-                    className="w-full rounded-lg border border-nx object-contain max-h-56 bg-surface-2"
-                  />
+                  {previewFailed ? (
+                    <div className="w-full rounded-lg border border-nx bg-surface-2 px-4 py-8 text-center">
+                      <p className="text-sm font-medium">Receipt ready to upload</p>
+                      <p className="text-xs text-dim mt-1 break-all">{receiptFile?.name}</p>
+                    </div>
+                  ) : (
+                    <img
+                      src={previewUrl}
+                      alt="Receipt preview"
+                      onError={() => setPreviewFailed(true)}
+                      className="w-full rounded-lg border border-nx object-contain max-h-56 bg-surface-2"
+                    />
+                  )}
                   <button
                     type="button"
-                    onClick={() => { setReceiptFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}
+                    disabled={submitting}
+                    onClick={() => { setReceiptFile(null); setPreviewFailed(false); if (fileInputRef.current) fileInputRef.current.value = ''; }}
                     className="absolute top-2 right-2 btn-secondary !text-xs !py-1 !px-2"
                   >
                     Change
@@ -227,13 +270,13 @@ export default function PaymentSubmitForm() {
                   className="w-full border border-dashed border-nx rounded-lg px-4 py-8 text-center hover:border-[color:var(--nx-border-hover)] transition-colors bg-surface-2"
                 >
                   <p className="text-sm font-medium">Tap to upload receipt</p>
-                  <p className="text-xs text-dim mt-1">JPEG, PNG, WEBP - max 5 MB</p>
+                  <p className="text-xs text-dim mt-1">Photo, screenshot or PDF of your receipt</p>
                 </button>
               )}
             </div>
 
-            <button type="submit" disabled={submitting} className="btn-primary w-full mt-2">
-              {submitting ? 'Submitting…' : 'Submit receipt'}
+            <button type="submit" disabled={submitting || preparing} className="btn-primary w-full mt-2">
+              {submitting ? (progress !== null && progress < 100 ? `Uploading… ${progress}%` : 'Saving…') : 'Submit receipt'}
             </button>
           </form>
 

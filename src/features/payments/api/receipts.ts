@@ -33,13 +33,19 @@ export const getPublicPaymentEvent = async (slug: string, signal: AbortSignal) =
   (await api.get<PaymentEvent>(`/api/payment-events/slug/${slug}`, { signal })).data;
 
 export async function createPaymentReceipt(input: {
-  eventId: string; level?: string; receipt: File; studentToken: string;
+  eventId: string; level?: string; receipt: File; studentToken: string; onProgress?: (percent: number) => void;
 }) {
   const form = new FormData();
   form.append('eventId', input.eventId);
   if (input.level) form.append('level', input.level);
   form.append('receipt', input.receipt);
-  return (await api.post<{ receipt: PaymentReceipt }>('/api/payment-receipts', form, { headers: studentAuthHeader(input.studentToken) })).data.receipt;
+  return (await api.post<{ receipt: PaymentReceipt }>('/api/payment-receipts', form, {
+    headers: studentAuthHeader(input.studentToken),
+    timeout: 120_000,
+    onUploadProgress: (event) => {
+      if (input.onProgress && event.total) input.onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+    },
+  })).data.receipt;
 }
 
 export function getPaymentReceiptStatus<T>(id: string, studentToken: string, signal?: AbortSignal) {

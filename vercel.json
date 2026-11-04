@@ -1,4 +1,7 @@
 {
+  "headers": [
+    { "source": "/assets/(.*).mjs", "headers": [{ "key": "Content-Type", "value": "text/javascript; charset=utf-8" }] }
+  ],
   "rewrites": [
     { "source": "/payment/:path*", "destination": "/api/share" },
     { "source": "/pay/:path*", "destination": "/api/share" },
