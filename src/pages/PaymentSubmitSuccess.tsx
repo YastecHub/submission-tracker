@@ -361,6 +361,8 @@ export default function PaymentSubmitSuccess() {
           />
         )}
 
+        <Link to="/student/payments" className="btn-secondary w-full justify-center">Back to my payments</Link>
+
         <Link to="/transparency" className="card-interactive block p-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-surface-2 border border-nx flex items-center justify-center text-accent font-semibold">

@@ -136,6 +136,7 @@ export default function PaymentSubmitForm() {
   return (
     <div className="page-base flex flex-col items-center px-4 py-10">
       <div className="w-full max-w-md space-y-4 animate-fade-up">
+        <Link to="/student/payments" className="btn-ghost !px-0">← All payments</Link>
         <div className="card-base p-4 sm:p-5">
           <span className="badge badge-accent">Payment</span>
           <h1 className="text-xl font-semibold tracking-tight mt-3">{event.title}</h1>

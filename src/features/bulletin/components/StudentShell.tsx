@@ -12,7 +12,7 @@ const navItems = [
   { to: '/student/news', label: 'Bulletin', shortLabel: 'Bulletin', end: false },
   { to: '/student/elections', label: 'Elections', shortLabel: 'Vote', end: false },
   { to: '/student/gpa', label: 'GPA', shortLabel: 'GPA', end: false },
-  { to: '/student/tickets', label: 'Tickets', shortLabel: 'Tickets', end: false },
+  { to: '/student/payments', label: 'Payments', shortLabel: 'Pay', end: false },
   { to: '/transparency', label: 'Transparency', shortLabel: 'Ledger', end: false },
 ];
 
