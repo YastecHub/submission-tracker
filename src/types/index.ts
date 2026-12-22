@@ -52,6 +52,8 @@ export interface PaymentEvent {
   accountNumber: string;
   accountName: string;
   bankName: string;
+  /** The category of class money it goes into (not sent on the public payment page). */
+  category?: string;
   deadline: string;
   hasTickets: boolean;
   isClosed: boolean;
@@ -121,11 +123,21 @@ export interface PaymentEventTransactionGroup {
   transactions: Transaction[];
 }
 
+/** A category of class money: what came in, went out and is left. */
+export interface LedgerCategory {
+  name: string;
+  moneyIn: string;
+  moneyOut: string;
+  balance: string;
+}
+
 export interface Ledger {
   balance: string;
   totalCredits: string;
   totalDebits: string;
   transactionCount: number;
+  /** Missing from ledgers saved for offline use before categories existed. */
+  categories?: LedgerCategory[];
   transactions: Transaction[];
   paymentEventGroups?: PaymentEventTransactionGroup[];
   ungroupedTransactions?: Transaction[];

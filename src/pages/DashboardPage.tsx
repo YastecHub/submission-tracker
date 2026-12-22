@@ -9,6 +9,8 @@ import ConfirmModal from '../components/ConfirmModal';
 import ExtendDeadlineModal from '../components/ExtendDeadlineModal';
 import EditPaymentEventModal from '../components/EditPaymentEventModal';
 import PreviousSessionArchive from '../components/PreviousSessionArchive';
+import CategoryInput from '../features/ledger/components/CategoryInput';
+import { groupByCategory } from '../features/ledger/model/categories';
 import DashboardLedger from './DashboardLedger';
 import { useAuth } from '../context/AuthContext';
 import type { SubmissionEvent, EventType, PaymentEvent } from '../types';
@@ -31,6 +33,7 @@ interface EventForm {
 
 interface PaymentForm {
   title: string;
+  category: string;
   description: string;
   amount: string;
   accountNumber: string;
@@ -77,7 +80,7 @@ export default function DashboardPage() {
   const paymentsLoading = paymentEventState.loading;
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [paymentForm, setPaymentForm] = useState<PaymentForm>({
-    title: '', description: '', amount: '', accountNumber: '', accountName: '', bankName: '', deadline: '', hasTickets: false,
+    title: '', category: '', description: '', amount: '', accountNumber: '', accountName: '', bankName: '', deadline: '', hasTickets: false,
   });
   const [creatingPayment, setCreatingPayment] = useState(false);
   const [paymentFormError, setPaymentFormError] = useState('');
@@ -132,7 +135,7 @@ export default function DashboardPage() {
       await createPaymentEvent(paymentForm);
       const refreshed = await paymentEventState.refresh(true);
       setShowPaymentForm(false);
-      setPaymentForm({ title: '', description: '', amount: '', accountNumber: '', accountName: '', bankName: '', deadline: '', hasTickets: false });
+      setPaymentForm({ title: '', category: '', description: '', amount: '', accountNumber: '', accountName: '', bankName: '', deadline: '', hasTickets: false });
       toast(refreshed ? 'Payment collection created!' : 'Payment collection created, but the list could not refresh.', refreshed ? 'success' : 'info');
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
@@ -442,6 +445,14 @@ export default function DashboardPage() {
                     />
                   </div>
 
+                  <div>
+                    <label htmlFor="new-payment-category" className="block text-xs font-medium text-muted mb-1.5 uppercase tracking-wider">
+                      Category <span className="text-danger">*</span>
+                    </label>
+                    <CategoryInput id="new-payment-category" value={paymentForm.category} onChange={(category) => setPaymentForm({ ...paymentForm, category })} />
+                    <p className="text-xs text-dim mt-1">Confirmed payments add to this category. Pick one or type a new one.</p>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-medium text-muted mb-1.5 uppercase tracking-wider">
@@ -586,17 +597,24 @@ export default function DashboardPage() {
                       </div>
                       <span className="text-xs text-dim font-mono">{currentPaymentEvents.length} active</span>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {currentPaymentEvents.map((event) => (
-                        <PaymentEventCard
-                          key={event.id}
-                          event={event}
-                          onToggleClose={(id) => requestToggleClose(id, 'payment')}
-                          onExtend={(id) => requestExtend(id, 'payment')}
-                          onEdit={(id) => setEditingPayment(paymentEvents.find((item) => item.id === id) ?? null)}
-                          onDelete={(id) => requestDelete(id, 'payment')}
-                          canManage={canManagePaymentEvent(user?.role, user?.id, event.createdBy)}
-                        />
+                    <div className="space-y-6">
+                      {groupByCategory(currentPaymentEvents).map((group) => (
+                        <section key={group.category} aria-label={group.category}>
+                          <h3 className="text-sm font-semibold text-muted mb-2">{group.category}</h3>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {group.payments.map((event) => (
+                            <PaymentEventCard
+                              key={event.id}
+                              event={event}
+                              onToggleClose={(id) => requestToggleClose(id, 'payment')}
+                              onExtend={(id) => requestExtend(id, 'payment')}
+                              onEdit={(id) => setEditingPayment(paymentEvents.find((item) => item.id === id) ?? null)}
+                              onDelete={(id) => requestDelete(id, 'payment')}
+                              canManage={canManagePaymentEvent(user?.role, user?.id, event.createdBy)}
+                            />
+                          ))}
+                          </div>
+                        </section>
                       ))}
                     </div>
                   </div>

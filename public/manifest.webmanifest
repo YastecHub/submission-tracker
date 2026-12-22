@@ -2,7 +2,7 @@
   "id": "/",
   "name": "NEXIUM",
   "short_name": "NEXIUM",
-  "description": "NEXIUM - class announcements, submissions, payments, tickets and account transparency for students and class reps",
+  "description": "NEXIUM - class submissions, payments, tickets and account transparency for students and class reps",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -33,12 +33,7 @@
     {
       "name": "Student home",
       "url": "/student",
-      "description": "Announcements, tickets and the class ledger"
-    },
-    {
-      "name": "Nexium Bulletin",
-      "url": "/student/news",
-      "description": "Read class announcements"
+      "description": "Payments, tickets and the class ledger"
     },
     {
       "name": "GPA tracker",
@@ -48,7 +43,7 @@
     {
       "name": "Class rep dashboard",
       "url": "/dashboard",
-      "description": "Manage submissions, payments, the ledger and the Bulletin"
+      "description": "Manage submissions, payments and the ledger"
     }
   ]
 }

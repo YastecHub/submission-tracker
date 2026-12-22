@@ -51,7 +51,7 @@ export default function PaymentEventCard({ event, onToggleClose, onExtend, onDel
     <div className={`card-interactive p-4 sm:p-5 flex flex-col gap-3 ${isClosed ? 'opacity-70' : ''}`}>
       <div>
         <div className="flex items-center gap-2 mb-1 flex-wrap">
-          <span className="badge badge-accent">Payment</span>
+          <span className="badge badge-accent">{event.category ?? 'Payment'}</span>
           <span className="badge font-mono text-[11px]">{sessionLabel}</span>
           {isClosed && (
             <span className="badge">{isExpired && !event.isClosed ? 'Expired' : 'Closed'}</span>

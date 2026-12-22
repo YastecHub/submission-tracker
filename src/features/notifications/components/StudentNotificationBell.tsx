@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useToast } from '../../../context/ToastContext';
 import {
   deleteStudentPushSubscription,
   getStudentPushConfig,
   getStudentPushSubscriptionStatus,
   saveStudentPushSubscription,
-} from '../api/bulletin';
+} from '../api/push';
 import { getActiveServiceWorker } from '../../../pwa/serviceWorker';
 
 type PushState = 'loading' | 'unsupported' | 'unconfigured' | 'disabled' | 'enabled' | 'denied';
@@ -39,7 +38,7 @@ function supportsPush(): boolean {
   return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 
-export default function StudentNotificationBell({ unreadCount, token }: { unreadCount: number; token: string }) {
+export default function StudentNotificationBell({ token }: { token: string }) {
   const { toast } = useToast();
   const [state, setState] = useState<PushState>('loading');
   const [publicKey, setPublicKey] = useState<string | null>(null);
@@ -137,7 +136,7 @@ export default function StudentNotificationBell({ unreadCount, token }: { unread
       }
       await saveStudentPushSubscription(subscription.toJSON(), token);
       setState('enabled');
-      toast('Bulletin notifications enabled.', 'success');
+      toast('Notifications enabled.', 'success');
     } catch {
       toast('Notifications could not be enabled right now.', 'error');
     } finally {
@@ -156,7 +155,7 @@ export default function StudentNotificationBell({ unreadCount, token }: { unread
         await subscription.unsubscribe().catch(() => {});
       }
       setState('disabled');
-      toast('Bulletin notifications disabled on this device.', 'success');
+      toast('Notifications disabled on this device.', 'success');
     } catch {
       toast('Notifications could not be changed right now.', 'error');
     } finally {
@@ -164,53 +163,28 @@ export default function StudentNotificationBell({ unreadCount, token }: { unread
     }
   }
 
-  const closeDropdown = () => {
-    if (detailsRef.current) detailsRef.current.open = false;
-  };
-
   return (
     <details ref={detailsRef} className="relative shrink-0 group">
       <summary
         className="list-none min-h-11 min-w-11 flex items-center justify-center rounded-lg cursor-pointer hover:bg-surface-2 transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none [&::-webkit-details-marker]:hidden"
-        aria-label={unreadCount > 0 ? `${unreadCount} unread announcements` : 'Bulletin notifications'}
+        aria-label="Notifications"
         aria-haspopup="dialog"
       >
         <span className="relative">
           <svg className="w-5 h-5 text-muted group-hover:text-default transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h11zm0 0v1a3 3 0 11-6 0v-1h6z" />
           </svg>
-          {unreadCount > 0 && (
-            <span className="absolute -top-2 -right-3 min-w-5 h-5 px-1 rounded-full bg-[color:var(--nx-accent)] text-black text-[10px] font-bold flex items-center justify-center shadow-sm">
-              {Math.min(unreadCount, 99)}
-            </span>
-          )}
         </span>
       </summary>
       <div
         role="dialog"
-        aria-label="Bulletin notifications"
+        aria-label="Notifications"
         className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] card-base p-4 shadow-xl z-50 animate-in fade-in slide-in-from-top-1"
       >
-        <div className="flex items-center justify-between">
-          <p className="font-semibold text-sm">Bulletin notifications</p>
-          {unreadCount > 0 && (
-            <span className="badge badge-accent text-xs">
-              {unreadCount} new
-            </span>
-          )}
-        </div>
+        <p className="font-semibold text-sm">Notifications</p>
         <p className="text-xs text-muted mt-1">
-          {unreadCount > 0
-            ? `${unreadCount} unread announcement${unreadCount === 1 ? '' : 's'}.`
-            : 'You are all caught up.'}
+          Get updates on payments, assignments, elections and birthdays on this device.
         </p>
-        <Link
-          to="/student/news"
-          onClick={closeDropdown}
-          className="btn-secondary w-full mt-3 text-center !py-2 text-xs"
-        >
-          Open Bulletin
-        </Link>
         <div className="divider my-3" />
         {state === 'enabled' && (
           <button

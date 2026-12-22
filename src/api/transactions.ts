@@ -1,5 +1,5 @@
 import api from './axios';
-import type { Ledger, Transaction, TransactionType } from '../types';
+import type { Ledger, LedgerCategory, Transaction, TransactionType } from '../types';
 
 export interface LedgerQuery {
   page?: number;
@@ -23,6 +23,11 @@ export interface AdminLedgerQuery extends LedgerQuery {
 
 export async function fetchAdminTransactions(params: AdminLedgerQuery = {}, signal?: AbortSignal): Promise<Ledger> {
   const { data } = await api.get<Ledger>('/api/transactions', { params, signal });
+  return data;
+}
+
+export async function fetchLedgerCategories(signal?: AbortSignal): Promise<LedgerCategory[]> {
+  const { data } = await api.get<LedgerCategory[]>('/api/transactions/categories', { signal });
   return data;
 }
 

@@ -159,7 +159,7 @@ export default function StudentLoginPage() {
         ) : (
           <>
             <h1 className="text-xl font-semibold">Student account</h1>
-            <p className="text-sm text-muted mt-1">Sign in to read Nexium Bulletin, manage payments, track your GPA and retrieve your tickets.</p>
+            <p className="text-sm text-muted mt-1">Sign in to manage payments, track your GPA and retrieve your tickets.</p>
             <div className="grid grid-cols-2 gap-1 bg-surface-2 p-1 rounded-lg mt-5">
               <button type="button" className={mode === 'login' ? 'btn-secondary' : 'btn-ghost'} onClick={() => switchMode('login')}>Sign in</button>
               <button type="button" className={mode === 'register' ? 'btn-secondary' : 'btn-ghost'} onClick={() => switchMode('register')}>Register</button>

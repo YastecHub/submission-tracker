@@ -6,8 +6,9 @@ import {
 import TransactionFormModal from '../components/TransactionFormModal';
 import ConfirmModal from '../components/ConfirmModal';
 import { useToast } from '../context/ToastContext';
-import type { Transaction, TransactionType } from '../types';
+import type { LedgerCategory, Transaction, TransactionType } from '../types';
 import { useAdminLedger } from '../features/ledger/hooks/useAdminLedger';
+import CategoryBalances from '../features/ledger/components/CategoryBalances';
 import PreviousSessionArchive from '../components/PreviousSessionArchive';
 import { is100LevelTransaction, getTransactionSessionLabel } from '../utils/session';
 
@@ -44,6 +45,7 @@ export default function DashboardLedger({ canManage = true }: { canManage?: bool
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [includeDeleted, setIncludeDeleted] = useState(false);
+  const [category, setCategory] = useState('');
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
@@ -59,8 +61,11 @@ export default function DashboardLedger({ canManage = true }: { canManage?: bool
   const [show100lTransactions, setShow100lTransactions] = useState(false);
 
   const { data: ledger, loading, error, refresh: loadLedger } = useAdminLedger({
-    page, limit: 30, type: typeFilter || undefined, search: debouncedSearch || undefined, includeDeleted,
+    page, limit: 30, type: typeFilter || undefined, search: debouncedSearch || undefined, includeDeleted, category: category || undefined,
   });
+  // Kept while the list reloads, so the balances don't flicker when one is chosen.
+  const [categories, setCategories] = useState<LedgerCategory[]>([]);
+  useEffect(() => { if (ledger?.categories) setCategories(ledger.categories); }, [ledger]);
   useEffect(() => { if (error) toast('Failed to load ledger', 'error'); }, [error, toast]);
 
   const allTransactions = ledger ? ledger.transactions : [];
@@ -179,7 +184,7 @@ export default function DashboardLedger({ canManage = true }: { canManage?: bool
       <div className="card-base p-4 sm:p-5 mb-5">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm text-muted">Class account balance</p>
+            <p className="text-sm text-muted">{category ? `${category} balance` : 'Class account balance'}</p>
             <p className={`text-3xl sm:text-4xl font-semibold tracking-tight mt-1 break-words ${balanceClass}`}>
               {ledger ? formatNairaShort(ledger.balance) : '-'}
             </p>
@@ -211,6 +216,13 @@ export default function DashboardLedger({ canManage = true }: { canManage?: bool
           </div>
         )}
       </div>
+
+      <CategoryBalances categories={categories} selected={category} onSelect={(name) => { setCategory(name); setPage(1); }} />
+      {category && (
+        <p className="text-sm text-muted mb-3">
+          Showing {category} only. <button type="button" className="text-accent hover:underline" onClick={() => { setCategory(''); setPage(1); }}>Show everything</button>
+        </p>
+      )}
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-4">
         <input

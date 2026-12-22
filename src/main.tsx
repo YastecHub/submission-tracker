@@ -35,18 +35,14 @@ import TransparencyPage from './pages/TransparencyPage';
 import InstallBanner from './components/InstallBanner';
 import PwaUpdatePrompt from './components/PwaUpdatePrompt';
 
-const StudentShell = React.lazy(() => import('./features/bulletin/components/StudentShell'));
+const StudentShell = React.lazy(() => import('./components/StudentShell'));
 const StudentHomePage = React.lazy(() => import('./pages/StudentHomePage'));
-const BulletinFeedPage = React.lazy(() => import('./pages/BulletinFeedPage'));
-const BulletinArticlePage = React.lazy(() => import('./pages/BulletinArticlePage'));
 const StudentTicketsPage = React.lazy(() => import('./pages/StudentTicketsPage'));
 const StudentPaymentsPage = React.lazy(() => import('./pages/StudentPaymentsPage'));
 const GpaLayout = React.lazy(() => import('./pages/GpaLayout'));
 const GpaOverviewPage = React.lazy(() => import('./pages/GpaOverviewPage'));
 const GpaSemesterPage = React.lazy(() => import('./pages/GpaSemesterPage'));
 const GpaTranscriptPage = React.lazy(() => import('./pages/GpaTranscriptPage'));
-const BulletinManagementPage = React.lazy(() => import('./pages/BulletinManagementPage'));
-const BulletinComposerPage = React.lazy(() => import('./pages/BulletinComposerPage'));
 const StudentElectionsPage = React.lazy(() => import('./pages/StudentElectionsPage'));
 const StudentElectionPage = React.lazy(() => import('./pages/StudentElectionPage'));
 const StudentBallotPage = React.lazy(() => import('./pages/StudentBallotPage'));
@@ -83,8 +79,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               element={<StudentProtectedRoute><StudentShell /></StudentProtectedRoute>}
             >
               <Route index element={<StudentHomePage />} />
-              <Route path="news" element={<BulletinFeedPage />} />
-              <Route path="news/:slug" element={<BulletinArticlePage />} />
+              {/* The Bulletin was removed; old links and notifications open the student home. */}
+              <Route path="news/*" element={<Navigate to="/student" replace />} />
               <Route path="tickets" element={<StudentTicketsPage />} />
               <Route path="payments" element={<StudentPaymentsPage />} />
               <Route path="birthday" element={<StudentBirthdayPage />} />
@@ -116,19 +112,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/dashboard/bulletin"
-              element={<ProtectedRoute><BulletinManagementPage /></ProtectedRoute>}
-            />
             <Route path="/dashboard/birthdays" element={<ProtectedRoute><BirthdaysAdminPage /></ProtectedRoute>} />
-            <Route
-              path="/dashboard/bulletin/new"
-              element={<ProtectedRoute><BulletinComposerPage /></ProtectedRoute>}
-            />
-            <Route
-              path="/dashboard/bulletin/:id"
-              element={<ProtectedRoute><BulletinComposerPage /></ProtectedRoute>}
-            />
             <Route path="/elections" element={<ProtectedRoute roles={ELECTION_STAFF}><ElectionsAdminPage /></ProtectedRoute>} />
             <Route path="/elections/:id" element={<ProtectedRoute roles={ELECTION_STAFF}><ElectionAdminPage /></ProtectedRoute>} />
             <Route

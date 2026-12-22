@@ -1,15 +1,13 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { useStudentAuth } from '../../../context/StudentAuthContext';
-import { getBulletinUnreadCount } from '../api/bulletin';
-import StudentNotificationBell from './StudentNotificationBell';
-import { studentFirstName } from '../../../utils/studentName';
-import BirthdayFlowers from '../../birthdays/components/BirthdayFlowers';
-import { getMyBirthday } from '../../birthdays/api/birthdays';
+import { useStudentAuth } from '../context/StudentAuthContext';
+import StudentNotificationBell from '../features/notifications/components/StudentNotificationBell';
+import { studentFirstName } from '../utils/studentName';
+import BirthdayFlowers from '../features/birthdays/components/BirthdayFlowers';
+import { getMyBirthday } from '../features/birthdays/api/birthdays';
 
 const navItems = [
   { to: '/student', label: 'Home', shortLabel: 'Home', end: true },
-  { to: '/student/news', label: 'Bulletin', shortLabel: 'Bulletin', end: false },
   { to: '/student/elections', label: 'Elections', shortLabel: 'Vote', end: false },
   { to: '/student/gpa', label: 'GPA', shortLabel: 'GPA', end: false },
   { to: '/student/payments', label: 'Payments', shortLabel: 'Pay', end: false },
@@ -25,31 +23,7 @@ function navClass({ isActive }: { isActive: boolean }) {
 export default function StudentShell({ children }: { children?: ReactNode }) {
   const { student, token, logout } = useStudentAuth();
   const navigate = useNavigate();
-  const [unreadCount, setUnreadCount] = useState(0);
   const firstName = studentFirstName(student?.fullName);
-
-  const loadUnread = useCallback(() => {
-    if (!token) return;
-    const controller = new AbortController();
-    getBulletinUnreadCount(token, controller.signal).then(setUnreadCount).catch(() => {});
-    return () => controller.abort();
-  }, [token]);
-
-  useEffect(() => loadUnread(), [loadUnread]);
-  useEffect(() => {
-    const refresh = () => { loadUnread(); };
-    window.addEventListener('bulletin:read', refresh);
-    window.addEventListener('focus', refresh);
-    const onWorkerMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'bulletin:notification') refresh();
-    };
-    navigator.serviceWorker?.addEventListener('message', onWorkerMessage);
-    return () => {
-      window.removeEventListener('bulletin:read', refresh);
-      window.removeEventListener('focus', refresh);
-      navigator.serviceWorker?.removeEventListener('message', onWorkerMessage);
-    };
-  }, [loadUnread]);
 
   function signOut() {
     logout();
@@ -72,15 +46,12 @@ export default function StudentShell({ children }: { children?: ReactNode }) {
             {navItems.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
                 {item.label}
-                {item.to === '/student/news' && unreadCount > 0 && (
-                  <span className="ml-2 badge badge-accent" aria-label={`${unreadCount} unread`}>{unreadCount}</span>
-                )}
               </NavLink>
             ))}
           </nav>
 
           <div className="flex items-center gap-1">
-          {token && <StudentNotificationBell unreadCount={unreadCount} token={token} />}
+          {token && <StudentNotificationBell token={token} />}
           <details className="relative shrink-0 group">
             <summary className="list-none min-h-11 flex items-center gap-2 rounded-lg px-2 sm:px-3 cursor-pointer text-right hover:bg-surface-2 transition-colors [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
@@ -107,13 +78,12 @@ export default function StudentShell({ children }: { children?: ReactNode }) {
 
       <nav
         aria-label="Student mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[color:rgba(24,24,27,0.97)] backdrop-blur border-t border-nx px-1 pt-2 grid grid-cols-6"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[color:rgba(24,24,27,0.97)] backdrop-blur border-t border-nx px-1 pt-2 grid grid-cols-5"
         style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom, 0px))' }}
       >
         {navItems.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `${navClass({ isActive })} !px-1 flex-col gap-0.5 text-xs py-1.5`}>
             <span>{item.shortLabel}</span>
-            {item.to === '/student/news' && unreadCount > 0 && <span className="text-[10px] text-accent font-semibold">{unreadCount} new</span>}
           </NavLink>
         ))}
       </nav>

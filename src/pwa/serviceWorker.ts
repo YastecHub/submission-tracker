@@ -12,10 +12,6 @@ export function serviceWorkerUrl(): string {
   return `/sw.js?v=${encodeURIComponent(__BUILD_ID__)}&api=${encodeURIComponent(API_ORIGIN)}`;
 }
 
-export function apiUrl(path: string): string {
-  return `${API_ORIGIN}${path}`;
-}
-
 let registration: Promise<ServiceWorkerRegistration | null> | null = null;
 
 /** Registers the service worker once and returns the registration (null in dev or unsupported browsers). */
@@ -33,8 +29,6 @@ export async function getActiveServiceWorker(): Promise<ServiceWorkerRegistratio
 }
 
 export type ServiceWorkerMessage =
-  | { type: 'queue-acknowledge'; url: string; token: string; announcementId: string }
-  | { type: 'flush-queue' }
   | { type: 'clear-student-cache' };
 
 export async function postToServiceWorker(message: ServiceWorkerMessage): Promise<boolean> {
@@ -45,7 +39,7 @@ export async function postToServiceWorker(message: ServiceWorkerMessage): Promis
   return true;
 }
 
-/** Registers the worker, keeps it up to date and flushes queued offline actions when back online. */
+/** Registers the worker and keeps it up to date. */
 export function startServiceWorker(): void {
   if (!ENABLED) return;
   window.addEventListener('load', async () => {
@@ -55,7 +49,5 @@ export function startServiceWorker(): void {
       if (document.visibilityState === 'visible') void reg.update().catch(() => undefined);
     });
     setInterval(() => { void reg.update().catch(() => undefined); }, 30 * 60 * 1000);
-    void postToServiceWorker({ type: 'flush-queue' });
   });
-  window.addEventListener('online', () => { void postToServiceWorker({ type: 'flush-queue' }); });
 }

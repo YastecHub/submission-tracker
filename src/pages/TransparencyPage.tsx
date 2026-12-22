@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import { fetchPublicLedger } from '../api/transactions';
+import CategoryBalances from '../features/ledger/components/CategoryBalances';
 import { useToast } from '../context/ToastContext';
 import { useStudentAuth } from '../context/StudentAuthContext';
 import type { Ledger, PaymentEventTransactionGroup, Transaction, TransactionType } from '../types';
@@ -153,6 +154,8 @@ export default function TransparencyPage() {
             tone="neutral"
           />
         </div>
+
+        <CategoryBalances categories={ledger?.categories ?? []} />
 
         <div className="card-base p-3 mb-4 flex flex-col sm:flex-row gap-2 sm:items-center">
           <h2 className="text-base font-semibold flex-1 pl-1">Transactions</h2>

@@ -210,7 +210,7 @@ export default function LoginPage() {
           >
             <div className="min-w-0">
               <p className="text-sm font-semibold">Are you a student?</p>
-              <p className="text-xs text-muted mt-0.5">Check class announcements, event tickets &amp; ledger.</p>
+              <p className="text-xs text-muted mt-0.5">Check payments, event tickets &amp; ledger.</p>
             </div>
             <span className="flex-shrink-0 w-9 h-9 rounded-lg bg-surface-2 border border-nx flex items-center justify-center text-accent group-hover:bg-[color:var(--nx-accent)] group-hover:text-black group-hover:border-[color:var(--nx-accent)] transition-colors">
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

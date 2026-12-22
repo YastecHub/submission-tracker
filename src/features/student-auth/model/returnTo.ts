@@ -8,7 +8,7 @@ function isStudentPath(path: string): boolean {
 
 /**
  * Where to send a student after signing in. Accepts any student page in this app
- * (Bulletin articles, tickets, payments, transparency) and rejects anything else,
+ * (tickets, payments, transparency) and rejects anything else,
  * including links to other sites.
  */
 export function safeStudentReturnTo(requested: string | null | undefined, fallback = '/student'): string {

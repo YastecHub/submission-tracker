@@ -1,4 +1,4 @@
-// NEXIUM service worker: offline app shell, offline student data and queued actions.
+// NEXIUM service worker: offline app shell and offline student data.
 //
 // Registered as /sw.js?v=<buildId>&api=<api origin>. A new build id per deploy
 // makes browsers install the new worker, and the API origin lets this worker
@@ -15,7 +15,6 @@ const PUBLIC_FILES = ['/', '/icon.svg', '/icon-192.png', '/icon-512.png', '/mani
 // Student reads that stay available offline (network first, cached copy when offline).
 const CACHEABLE_API = [
   /^\/api\/student-auth\/me$/,
-  /^\/api\/bulletin\/feed(\/.*)?$/,
   /^\/api\/payment-receipts\/my-tickets$/,
   /^\/api\/payment-receipts\/status\/[^/]+$/,
   /^\/api\/transparency\/ledger$/,
@@ -52,7 +51,6 @@ self.addEventListener('activate', (event) => {
     await self.clients.claim();
     const windows = await self.clients.matchAll({ type: 'window' });
     windows.forEach((client) => client.postMessage({ type: 'sw:updated', version: BUILD_ID }));
-    await flushQueue();
   })());
 });
 
@@ -134,103 +132,8 @@ async function networkFirstApi(request) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Offline action queue (acknowledgements made while offline)
-// ---------------------------------------------------------------------------
-function openOfflineDB() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open('nexium-offline-db', 2);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains('actions')) {
-        db.createObjectStore('actions', { keyPath: 'id', autoIncrement: true });
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-function storeRequest(db, mode, run) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('actions', mode);
-    const result = run(tx.objectStore('actions'));
-    tx.oncomplete = () => resolve(result && 'result' in result ? result.result : undefined);
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-async function queueAction(action) {
-  const db = await openOfflineDB();
-  // One pending acknowledgement per announcement is enough.
-  const existing = await storeRequest(db, 'readonly', (store) => store.getAll());
-  if ((existing || []).some((item) => item.url === action.url)) return;
-  await storeRequest(db, 'readwrite', (store) => store.add(action));
-}
-
-let flushing = null;
-function flushQueue() {
-  flushing ??= doFlush().finally(() => { flushing = null; });
-  return flushing;
-}
-
-async function doFlush() {
-  let db;
-  try {
-    db = await openOfflineDB();
-  } catch {
-    return;
-  }
-  const actions = (await storeRequest(db, 'readonly', (store) => store.getAll())) || [];
-  for (const item of actions) {
-    let response;
-    try {
-      response = await fetch(item.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${item.token}` },
-        body: '{}',
-      });
-    } catch {
-      return; // Still offline; try again on the next sync / online event.
-    }
-    // 5xx: keep for a later retry. Anything else is final (sent, or can never succeed).
-    if (response.status >= 500) continue;
-    await storeRequest(db, 'readwrite', (store) => store.delete(item.id));
-    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    windows.forEach((client) => client.postMessage({
-      type: response.ok ? 'bulletin:acknowledged' : 'bulletin:acknowledge-failed',
-      announcementId: item.announcementId,
-    }));
-  }
-}
-
-self.addEventListener('sync', (event) => {
-  if (event.tag === 'nexium-offline-queue') event.waitUntil(flushQueue());
-});
-
 self.addEventListener('message', (event) => {
-  const data = event.data || {};
-  if (data.type === 'queue-acknowledge' && data.url && data.token) {
-    event.waitUntil((async () => {
-      await queueAction({ url: data.url, token: data.token, announcementId: data.announcementId, timestamp: Date.now() });
-      if ('sync' in self.registration) {
-        await self.registration.sync.register('nexium-offline-queue').catch(() => undefined);
-      }
-      await flushQueue();
-    })());
-  }
-  if (data.type === 'flush-queue') event.waitUntil(flushQueue());
-  if (data.type === 'clear-student-cache') {
-    event.waitUntil((async () => {
-      await caches.delete(API_CACHE);
-      try {
-        const db = await openOfflineDB();
-        await storeRequest(db, 'readwrite', (store) => store.clear());
-      } catch {
-        // Nothing queued.
-      }
-    })());
-  }
+  if (event.data?.type === 'clear-student-cache') event.waitUntil(caches.delete(API_CACHE));
 });
 
 // ---------------------------------------------------------------------------
@@ -244,19 +147,14 @@ self.addEventListener('push', (event) => {
     data = {};
   }
   event.waitUntil(
-    Promise.all([
-      self.registration.showNotification(data.title || 'NEXIUM Bulletin', {
-        body: data.body || 'A new announcement is available.',
-        icon: '/icon-192.png',
-        badge: '/icon-192.png',
-        tag: data.tag || 'nexium-bulletin',
-        data: { url: data.url || '/student/news' },
-        requireInteraction: data.priority === 'urgent',
-      }),
-      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-        clientList.forEach((client) => client.postMessage({ type: 'bulletin:notification' }));
-      }),
-    ])
+    self.registration.showNotification(data.title || 'NEXIUM', {
+      body: data.body || 'You have a new update.',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      tag: data.tag || 'nexium',
+      data: { url: data.url || '/student' },
+      requireInteraction: data.priority === 'urgent',
+    }),
   );
 });
 
@@ -264,9 +162,9 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clientList) => {
-      const requested = event.notification.data?.url || '/student/news';
+      const requested = event.notification.data?.url || '/student';
       const target = new URL(requested, self.location.origin);
-      const url = target.origin === self.location.origin ? target.href : `${self.location.origin}/student/news`;
+      const url = target.origin === self.location.origin ? target.href : `${self.location.origin}/student`;
       for (const client of clientList) {
         if ('navigate' in client && client.url !== url) await client.navigate(url);
         if ('focus' in client) return client.focus();

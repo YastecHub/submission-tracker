@@ -4,8 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { useStudentAuth } from '../context/StudentAuthContext';
 import { studentFirstName } from '../utils/studentName';
 
-const STUDENT_POINTS = ['Class announcements on Nexium Bulletin', 'Your private GPA and CGPA tracker', 'Payment tickets and the class ledger'];
-const CLASS_REP_POINTS = ['Submissions and QR confirmation', 'Payments, receipts and tickets', 'Ledger and Bulletin publishing'];
+const STUDENT_POINTS = ['Class payments and receipts', 'Your private GPA and CGPA tracker', 'Payment tickets and the class ledger'];
+const CLASS_REP_POINTS = ['Submissions and QR confirmation', 'Payments, receipts and tickets', 'Class ledger and birthdays'];
 
 function Points({ items }: { items: string[] }) {
   return (
