@@ -210,7 +210,7 @@ export default function StudentLoginPage() {
           ) : !noMatric ? (
             <div>
               <label htmlFor="student-matric-number" className={labelClass}>Matric number</label>
-              <input id="student-matric-number" required disabled={codeSent} name="studentMatricNumber" inputMode="numeric" autoComplete="off" placeholder="e.g. 251106026" className="input-base uppercase" value={matric} onChange={(e) => setMatric(e.target.value)} />
+              <input id="student-matric-number" required disabled={codeSent} name="studentMatricNumber" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="e.g. 251106026" className="input-base uppercase" value={matric} onChange={(e) => setMatric(e.target.value)} />
               {!codeSent && <button type="button" className="text-xs text-accent mt-1.5 min-h-8" onClick={() => { setNoMatric(true); setError(''); }}>No matric number yet (e.g. JUPEB)?</button>}
             </div>
           ) : (
