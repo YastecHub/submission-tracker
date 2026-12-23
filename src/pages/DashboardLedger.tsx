@@ -6,9 +6,10 @@ import {
 import TransactionFormModal from '../components/TransactionFormModal';
 import ConfirmModal from '../components/ConfirmModal';
 import { useToast } from '../context/ToastContext';
-import type { LedgerCategory, Transaction, TransactionType } from '../types';
+import type { LedgerPayment, Transaction, TransactionType } from '../types';
 import { useAdminLedger } from '../features/ledger/hooks/useAdminLedger';
-import CategoryBalances from '../features/ledger/components/CategoryBalances';
+import PaymentBalances from '../features/ledger/components/PaymentBalances';
+import { OTHER_MONEY, OTHER_MONEY_TITLE } from '../features/ledger/model/payments';
 import PreviousSessionArchive from '../components/PreviousSessionArchive';
 import { is100LevelTransaction, getTransactionSessionLabel } from '../utils/session';
 
@@ -45,7 +46,7 @@ export default function DashboardLedger({ canManage = true }: { canManage?: bool
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [includeDeleted, setIncludeDeleted] = useState(false);
-  const [category, setCategory] = useState('');
+  const [paymentId, setPaymentId] = useState('');
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
@@ -61,11 +62,13 @@ export default function DashboardLedger({ canManage = true }: { canManage?: bool
   const [show100lTransactions, setShow100lTransactions] = useState(false);
 
   const { data: ledger, loading, error, refresh: loadLedger } = useAdminLedger({
-    page, limit: 30, type: typeFilter || undefined, search: debouncedSearch || undefined, includeDeleted, category: category || undefined,
+    page, limit: 30, type: typeFilter || undefined, search: debouncedSearch || undefined, includeDeleted, payment: paymentId || undefined,
   });
   // Kept while the list reloads, so the balances don't flicker when one is chosen.
-  const [categories, setCategories] = useState<LedgerCategory[]>([]);
-  useEffect(() => { if (ledger?.categories) setCategories(ledger.categories); }, [ledger]);
+  const [payments, setPayments] = useState<LedgerPayment[]>([]);
+  useEffect(() => { if (ledger?.payments) setPayments(ledger.payments); }, [ledger]);
+  const selectedPayment = payments.find((item) => item.id === paymentId);
+  const otherIsShort = payments.some((item) => item.id === OTHER_MONEY && Number(item.balance) < 0);
   useEffect(() => { if (error) toast('Failed to load ledger', 'error'); }, [error, toast]);
 
   const allTransactions = ledger ? ledger.transactions : [];
@@ -96,14 +99,12 @@ export default function DashboardLedger({ canManage = true }: { canManage?: bool
                 </div>
                 <div className="flex items-center gap-2 mt-0.5 text-xs text-dim flex-wrap">
                   <span>{formatDate(t.occurredAt)}</span>
-                  {t.category && (
-                    <>
-                      <span>·</span>
-                      <span className="bg-surface-2 border border-nx px-2 py-0.5 rounded-full">
-                        {t.category}
-                      </span>
-                    </>
-                  )}
+                  <span>·</span>
+                  <span className="bg-surface-2 border border-nx px-2 py-0.5 rounded-full break-words">
+                    {isCredit ? '' : 'Taken from: '}{t.paymentEventTitle ?? OTHER_MONEY_TITLE}
+                  </span>
+                  {/* What an old withdrawal was filed under, to help link it to a payment. */}
+                  {!isCredit && !t.paymentEventId && t.category && <span>({t.category})</span>}
                   {t.recorderName && (
                     <>
                       <span>·</span>
@@ -184,7 +185,7 @@ export default function DashboardLedger({ canManage = true }: { canManage?: bool
       <div className="card-base p-4 sm:p-5 mb-5">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm text-muted">{category ? `${category} balance` : 'Class account balance'}</p>
+            <p className="text-sm text-muted">{selectedPayment ? `${selectedPayment.title}: money left` : 'Class account balance'}</p>
             <p className={`text-3xl sm:text-4xl font-semibold tracking-tight mt-1 break-words ${balanceClass}`}>
               {ledger ? formatNairaShort(ledger.balance) : '-'}
             </p>
@@ -217,10 +218,15 @@ export default function DashboardLedger({ canManage = true }: { canManage?: bool
         )}
       </div>
 
-      <CategoryBalances categories={categories} selected={category} onSelect={(name) => { setCategory(name); setPage(1); }} />
-      {category && (
+      <PaymentBalances payments={payments} selected={paymentId} onSelect={(id) => { setPaymentId(id); setPage(1); }} />
+      {otherIsShort && canManage && (
         <p className="text-sm text-muted mb-3">
-          Showing {category} only. <button type="button" className="text-accent hover:underline" onClick={() => { setCategory(''); setPage(1); }}>Show everything</button>
+          Some old withdrawals don&apos;t say which payment they came from, so {OTHER_MONEY_TITLE} is below zero. Choose {OTHER_MONEY_TITLE}, then edit each one and pick its payment.
+        </p>
+      )}
+      {selectedPayment && (
+        <p className="text-sm text-muted mb-3">
+          Showing {selectedPayment.title} only. <button type="button" className="text-accent hover:underline" onClick={() => { setPaymentId(''); setPage(1); }}>Show everything</button>
         </p>
       )}
 
@@ -229,7 +235,7 @@ export default function DashboardLedger({ canManage = true }: { canManage?: bool
           type="search"
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          placeholder="Search description or category…"
+          placeholder="Search description or payment…"
           className="input-base flex-1 min-w-0"
         />
         <div className="flex items-center gap-2 flex-wrap justify-between sm:justify-start">

@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import axios from 'axios';
 import type { PaymentEvent } from '../types';
-import CategoryInput from '../features/ledger/components/CategoryInput';
 import { updatePaymentEvent } from '../features/payments/api/events';
 
 function toLocalInput(iso: string): string {
@@ -16,7 +15,6 @@ const labelClass = 'block text-xs font-medium text-muted mb-1.5 uppercase tracki
 export default function EditPaymentEventModal({ event, onSaved, onCancel }: { event: PaymentEvent; onSaved: (message: string) => void; onCancel: () => void }) {
   const initial = {
     title: event.title,
-    category: event.category ?? '',
     amount: String(Number(event.amount)),
     bankName: event.bankName,
     accountName: event.accountName,
@@ -30,14 +28,13 @@ export default function EditPaymentEventModal({ event, onSaved, onCancel }: { ev
   const set = (key: keyof typeof form) => (value: string) => { setForm((current) => ({ ...current, [key]: value })); setError(''); };
 
   const paid = event.totalReceipts ?? 0;
-  const categoryChanged = form.category.trim() !== initial.category;
   const priceChanged = Number(form.amount.replace(/,/g, '')) !== Number(event.amount);
   const accountChanged = form.bankName.trim() !== event.bankName || form.accountName.trim() !== event.accountName || form.accountNumber.trim() !== event.accountNumber;
 
   async function submit(submitEvent: FormEvent) {
     submitEvent.preventDefault();
     const changes: Record<string, unknown> = {};
-    for (const key of ['title', 'category', 'amount', 'bankName', 'accountName', 'accountNumber', 'description'] as const) {
+    for (const key of ['title', 'amount', 'bankName', 'accountName', 'accountNumber', 'description'] as const) {
       if (form[key].trim() !== initial[key]) changes[key] = form[key];
     }
     // Only send the deadline if it was changed, so an expired payment can still be edited.
@@ -74,11 +71,6 @@ export default function EditPaymentEventModal({ event, onSaved, onCancel }: { ev
         <div>
           <label htmlFor="edit-payment-name" className={labelClass}>Title</label>
           <input id="edit-payment-name" required maxLength={150} className="input-base" value={form.title} onChange={(e) => set('title')(e.target.value)} />
-        </div>
-        <div>
-          <label htmlFor="edit-payment-category" className={labelClass}>Category</label>
-          <CategoryInput id="edit-payment-category" value={form.category} onChange={set('category')} />
-          {categoryChanged && <p className="text-xs text-accent mt-1">Money already collected for this payment moves to the new category.</p>}
         </div>
         <div>
           <label htmlFor="edit-payment-amount" className={labelClass}>Amount (₦)</label>

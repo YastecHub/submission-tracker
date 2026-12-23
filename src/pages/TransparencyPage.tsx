@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import { fetchPublicLedger } from '../api/transactions';
-import CategoryBalances from '../features/ledger/components/CategoryBalances';
+import PaymentBalances from '../features/ledger/components/PaymentBalances';
+import { OTHER_MONEY_TITLE } from '../features/ledger/model/payments';
 import { useToast } from '../context/ToastContext';
 import { useStudentAuth } from '../context/StudentAuthContext';
 import type { Ledger, PaymentEventTransactionGroup, Transaction, TransactionType } from '../types';
@@ -155,7 +156,7 @@ export default function TransparencyPage() {
           />
         </div>
 
-        <CategoryBalances categories={ledger?.categories ?? []} />
+        <PaymentBalances payments={ledger?.payments ?? []} />
 
         <div className="card-base p-3 mb-4 flex flex-col sm:flex-row gap-2 sm:items-center">
           <h2 className="text-base font-semibold flex-1 pl-1">Transactions</h2>
@@ -291,6 +292,9 @@ function PaymentEventGroupCard({
           <div className="sm:text-right shrink-0">
             <p className="text-xs font-semibold uppercase tracking-wider text-dim">Total collected</p>
             <p className="text-xl sm:text-3xl font-semibold text-success mt-1">{formatNaira(group.totalCollected)}</p>
+            {group.balance !== undefined && Number(group.totalTakenOut) > 0 && (
+              <p className="text-xs text-muted mt-1">{formatNaira(group.totalTakenOut ?? 0)} taken out · {formatNaira(group.balance)} left</p>
+            )}
           </div>
         </div>
         <div className="mt-3 flex items-center gap-2 text-xs flex-wrap">
@@ -300,7 +304,7 @@ function PaymentEventGroupCard({
 
       <details open>
         <summary className="cursor-pointer list-none px-4 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-surface-2 transition-colors border-t border-nx">
-          <span className="text-sm font-semibold">Individual Payments</span>
+          <span className="text-sm font-semibold">Money in and out</span>
           <span className="text-muted text-sm">▼</span>
         </summary>
         <div className="px-3 sm:px-4 pb-4 pt-2 space-y-2">
@@ -447,11 +451,9 @@ function TransactionCard({
             </p>
           </div>
           <div className="flex items-center gap-x-2 gap-y-1 mt-2 text-xs flex-wrap">
-            {transaction.category && (
-              <span className={`badge ${isCredit ? 'badge-success' : 'badge-danger'}`}>
-                {transaction.category}
-              </span>
-            )}
+            <span className={`badge !whitespace-normal break-words ${isCredit ? 'badge-success' : 'badge-danger'}`}>
+              {isCredit ? '' : 'Taken from: '}{transaction.paymentEventTitle ?? OTHER_MONEY_TITLE}
+            </span>
             {transaction.recorderName && (
               <span className="text-dim break-words">
                 Approved by {transaction.recorderName}

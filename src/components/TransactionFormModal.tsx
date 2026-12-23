@@ -3,13 +3,9 @@ import axios from 'axios';
 import { useToast } from '../context/ToastContext';
 import { createTransactionRequest, updateTransactionRequest } from '../api/transactions';
 import type { Transaction, TransactionType } from '../types';
-import CategoryInput from '../features/ledger/components/CategoryInput';
-import { useLedgerCategories } from '../features/ledger/hooks/useLedgerCategories';
-import { moneySources } from '../features/ledger/model/categories';
-
-function naira(amount: number): string {
-  return amount.toLocaleString('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0, maximumFractionDigits: 2 });
-}
+import PaymentSourceSelect from '../features/ledger/components/PaymentSourceSelect';
+import { useLedgerPayments } from '../features/ledger/hooks/useLedgerPayments';
+import { moneyDestinations, moneySources, paymentOf } from '../features/ledger/model/payments';
 
 interface Props {
   transaction: Transaction | null;
@@ -32,7 +28,7 @@ export default function TransactionFormModal({ transaction, onClose, onSaved }: 
   const [type, setType] = useState<TransactionType>(transaction?.type ?? 'debit');
   const [amount, setAmount] = useState(transaction?.amount ?? '');
   const [description, setDescription] = useState(transaction?.description ?? '');
-  const [category, setCategory] = useState(transaction?.category ?? '');
+  const [payment, setPayment] = useState(transaction ? paymentOf(transaction) : '');
   const [occurredAt, setOccurredAt] = useState(
     transaction ? toDateInput(transaction.occurredAt) : toDateInput(new Date().toISOString())
   );
@@ -41,17 +37,15 @@ export default function TransactionFormModal({ transaction, onClose, onSaved }: 
   const [existingProofUrl, setExistingProofUrl] = useState<string | null>(transaction?.proofUrl ?? null);
   const [submitting, setSubmitting] = useState(false);
 
-  const categoryState = useLedgerCategories();
-  const sources = moneySources(categoryState.data ?? [], transaction);
-  const source = type === 'debit' ? sources.find((item) => item.name.toLowerCase() === category.trim().toLowerCase()) : undefined;
+  const paymentState = useLedgerPayments();
+  const sources = moneySources(paymentState.data ?? [], transaction);
   // An old entry whose money is not being changed can still have its other details corrected.
-  const moneyChanged = !transaction || type !== transaction.type || Number(amount) !== Number(transaction.amount)
-    || category.trim().toLowerCase() !== (transaction.category ?? '').trim().toLowerCase();
-  const tooMuch = !!source && moneyChanged && Number(amount) > source.available;
+  const moneyChanged = !transaction || type !== transaction.type || Number(amount) !== Number(transaction.amount) || payment !== paymentOf(transaction);
+  const source = sources.find((item) => item.id === payment);
+  const tooMuch = type === 'debit' && !!source && moneyChanged && Number(amount) > source.available;
 
   function chooseType(next: TransactionType) {
-    // Money in can start a new category; money out can only use one that has money.
-    if (next !== type) setCategory(next === transaction?.type ? transaction.category ?? '' : '');
+    if (next !== type) setPayment(transaction && next === transaction.type ? paymentOf(transaction) : '');
     setType(next);
   }
 
@@ -65,14 +59,14 @@ export default function TransactionFormModal({ transaction, onClose, onSaved }: 
       toast('Please fill in all required fields', 'error');
       return;
     }
-    if (tooMuch) return;
+    if (tooMuch || !payment) return;
     setSubmitting(true);
     try {
       const payload = {
         type,
         amount,
         description: description.trim(),
-        category: category.trim() || undefined,
+        payment,
         occurredAt: new Date(occurredAt).toISOString(),
         proof,
         removeProof,
@@ -170,45 +164,31 @@ export default function TransactionFormModal({ transaction, onClose, onSaved }: 
             />
           </div>
 
-          {/* Category */}
+          {/* Payment */}
           <div>
-            <label htmlFor="transaction-category" className="block text-sm font-medium text-muted mb-1">
-              {type === 'debit' ? 'Take the money from' : 'Category it goes into'} <span className="text-red-500">*</span>
+            <label htmlFor="transaction-payment" className="block text-sm font-medium text-muted mb-1">
+              {type === 'debit' ? 'Take the money from' : 'Payment it belongs to'} <span className="text-red-500">*</span>
             </label>
-            {type === 'credit' ? (
-              <CategoryInput id="transaction-category" value={category} onChange={setCategory} categories={categoryState.data ?? []} />
-            ) : categoryState.error ? (
+            {paymentState.error ? (
               <p role="alert" className="text-sm text-danger">
-                The categories could not be loaded.{' '}
-                <button type="button" className="underline font-semibold" onClick={() => void categoryState.refresh()}>Try again</button>
+                The payments could not be loaded.{' '}
+                <button type="button" className="underline font-semibold" onClick={() => void paymentState.refresh()}>Try again</button>
               </p>
+            ) : type === 'debit' ? (
+              <PaymentSourceSelect
+                id="transaction-payment"
+                sources={sources}
+                value={payment}
+                onChange={setPayment}
+                loading={paymentState.loading}
+                amount={Number(amount)}
+                checkAmount={moneyChanged}
+              />
             ) : (
-              <>
-                <select
-                  id="transaction-category"
-                  required
-                  disabled={categoryState.loading}
-                  value={source?.name ?? ''}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="input-base"
-                >
-                  <option value="">{categoryState.loading ? 'Loading…' : 'Choose a category'}</option>
-                  {sources.map((item) => (
-                    <option key={item.name} value={item.name}>{item.name} ({naira(item.available)} left)</option>
-                  ))}
-                </select>
-                {!categoryState.loading && !sources.length && (
-                  <p className="text-xs text-muted mt-1">No category has money in it yet. Record money in first.</p>
-                )}
-                {source && !tooMuch && moneyChanged && Number(amount) > 0 && (
-                  <p className="text-xs text-dim mt-1">{naira(source.available - Number(amount))} will be left in {source.name}.</p>
-                )}
-                {source && tooMuch && (
-                  <p role="alert" className="text-xs text-danger mt-1">
-                    {source.available > 0 ? `${source.name} only has ${naira(source.available)} left.` : `There is no money left in ${source.name}.`}
-                  </p>
-                )}
-              </>
+              <select id="transaction-payment" required disabled={paymentState.loading} value={payment} onChange={(e) => setPayment(e.target.value)} className="input-base">
+                <option value="">{paymentState.loading ? 'Loading…' : 'Choose a payment'}</option>
+                {!paymentState.loading && moneyDestinations(paymentState.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+              </select>
             )}
           </div>
 
@@ -263,7 +243,7 @@ export default function TransactionFormModal({ transaction, onClose, onSaved }: 
             </button>
             <button
               type="submit"
-              disabled={submitting || tooMuch}
+              disabled={submitting || tooMuch || !!paymentState.error}
               className="btn-primary flex-1"
             >
               {submitting ? 'Saving...' : isEdit ? 'Save' : 'Add Transaction'}
