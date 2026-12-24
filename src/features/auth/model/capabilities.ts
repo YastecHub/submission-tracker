@@ -1,11 +1,21 @@
 import type { UserRole } from '../../../types';
 
 /**
- * Class roles. CR, ACR, Fin Sec and Dev share the same rights everywhere;
+ * Class roles. CR, ACR, Fin Sec, Dev and Media Head share the same rights everywhere;
  * the server enforces the same rule. Creating new class rep accounts is the
  * only developer-only action.
  */
-export const CLASS_ROLES: readonly UserRole[] = ['cr', 'acr', 'fin_sec', 'dev'];
+export const CLASS_ROLES: readonly UserRole[] = ['cr', 'acr', 'fin_sec', 'dev', 'media_head'];
+
+/** A staff member's title. */
+export const ROLE_LABELS: Record<UserRole, string> = {
+  cr: 'Class Representative',
+  acr: 'Assistant Class Rep',
+  fin_sec: 'Financial Secretary',
+  media_head: 'Media Head',
+  dev: 'Developer',
+  electoral_committee: 'Electoral Committee',
+};
 
 /** Where each staff role lands after signing in. The electoral committee only has elections. */
 export function homePathFor(role: UserRole | string | undefined | null): string {

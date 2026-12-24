@@ -100,13 +100,15 @@ export default function Navbar() {
   }
 
   const roleLabel =
-    user?.role === 'acr' ? 'Asst. CR' : user?.role === 'fin_sec' ? 'Fin Sec' : user?.role === 'dev' ? 'Developer' : user?.role === 'electoral_committee' ? 'Electoral Committee' : 'Class Rep';
+    user?.role === 'acr' ? 'Asst. CR' : user?.role === 'fin_sec' ? 'Fin Sec' : user?.role === 'media_head' ? 'Media Head' : user?.role === 'dev' ? 'Developer' : user?.role === 'electoral_committee' ? 'Electoral Committee' : 'Class Rep';
 
   const roleLongLabel =
     user?.role === 'acr'
       ? 'Assistant Class Rep'
       : user?.role === 'fin_sec'
       ? 'Financial Secretary'
+      : user?.role === 'media_head'
+      ? 'Media Head'
       : user?.role === 'dev'
       ? 'Developer'
       : user?.role === 'electoral_committee'

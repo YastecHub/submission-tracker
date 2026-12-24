@@ -48,6 +48,8 @@ export default function LoginPage() {
         ? 'Assistant CR'
         : loggedInUser.role === 'fin_sec'
           ? 'Financial Secretary'
+          : loggedInUser.role === 'media_head'
+          ? 'Media Head'
           : loggedInUser.role === 'dev'
             ? 'Developer'
             : loggedInUser.role === 'electoral_committee'

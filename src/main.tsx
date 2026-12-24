@@ -122,7 +122,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route
               path="/profile"
               element={
-                <ProtectedRoute roles={['cr', 'acr', 'fin_sec', 'dev', 'electoral_committee']}>
+                <ProtectedRoute roles={['cr', 'acr', 'fin_sec', 'dev', 'electoral_committee', 'media_head']}>
                   <ProfilePage />
                 </ProtectedRoute>
               }

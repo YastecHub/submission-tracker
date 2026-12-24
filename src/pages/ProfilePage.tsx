@@ -6,7 +6,8 @@ import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { User } from '../types';
-import { homePathFor } from '../features/auth/model/capabilities';
+import AddStaffForm from '../features/auth/components/AddStaffForm';
+import { homePathFor, ROLE_LABELS } from '../features/auth/model/capabilities';
 
 export default function ProfilePage() {
   const { user, setUser } = useAuth();
@@ -76,11 +77,7 @@ export default function ProfilePage() {
     }
   }
 
-  const roleLabel =
-    user?.role === 'acr' ? 'Assistant Class Rep' :
-    user?.role === 'dev' ? 'Developer' :
-    user?.role === 'fin_sec' ? 'Financial Secretary' :
-    'Class Representative';
+  const roleLabel = user ? ROLE_LABELS[user.role] : '';
 
   return (
     <div className="page-base">
@@ -179,6 +176,8 @@ export default function ProfilePage() {
             </button>
           </form>
         </div>
+
+        {user?.role === 'dev' && <AddStaffForm />}
       </main>
     </div>
   );

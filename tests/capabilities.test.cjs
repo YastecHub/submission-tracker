@@ -7,6 +7,7 @@ test('dashboard capabilities provide equal rights for every class rep', () => {
   assert.deepEqual(dashboardCapabilities('acr'), expectedEqual);
   assert.deepEqual(dashboardCapabilities('cr'), expectedEqual);
   assert.deepEqual(dashboardCapabilities('fin_sec'), expectedEqual);
+  assert.deepEqual(dashboardCapabilities('media_head'), expectedEqual);
   assert.deepEqual(dashboardCapabilities('dev'), expectedEqual);
   assert.equal(dashboardCapabilities(undefined).manageLedger, false);
 });
