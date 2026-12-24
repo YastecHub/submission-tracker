@@ -1,7 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 
 export default function PwaUpdatePrompt() {
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const { pathname } = useLocation();
+  const updateReady = useRef(false);
+  const lastPath = useRef(pathname);
+
+  // Once an update is ready, the next page the person opens loads it. Never in the middle
+  // of a page, so nothing they are typing is lost.
+  useEffect(() => {
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
+    if (updateReady.current) window.location.reload();
+  }, [pathname]);
+  useEffect(() => { if (updateAvailable) updateReady.current = true; }, [updateAvailable]);
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
@@ -54,7 +67,7 @@ export default function PwaUpdatePrompt() {
     >
       <div className="min-w-0">
         <p className="text-sm font-semibold text-[color:var(--nx-text)]">Update available</p>
-        <p className="text-xs text-muted mt-0.5">Refresh to clear cache and update.</p>
+        <p className="text-xs text-muted mt-0.5">Tap Refresh to see what's new.</p>
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
         <button

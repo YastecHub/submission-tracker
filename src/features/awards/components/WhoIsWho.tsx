@@ -55,7 +55,7 @@ export default function WhoIsWho({ onDone }: { onDone: () => void }) {
           <h2 id="who-heading" className="font-semibold">Mark who is male, female and DE</h2>
           {data && <span className={`badge ${left ? 'badge-accent' : 'badge-success'}`}>{left ? `${left} not marked` : 'All marked'}</span>}
         </summary>
-        <p className="text-sm text-muted mt-1 max-w-2xl">Male, female and DE awards only offer the right people. Anyone not marked shows in both the male and the female lists.</p>
+        <p className="text-sm text-muted mt-1 max-w-2xl">Students are asked to mark themselves when they open the awards. Fill in or correct anyone here. Anyone not marked shows in both the male and the female lists.</p>
         {error ? (
           <p role="alert" className="text-sm text-danger mt-3">The class list could not be loaded. <button type="button" className="underline font-semibold" onClick={() => void refresh()}>Try again</button></p>
         ) : (

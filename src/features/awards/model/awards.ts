@@ -32,6 +32,15 @@ export function fitsAudience(person: Pick<ClassmateOption, 'gender' | 'isDirectE
   return !audience.forGender || !person.gender || person.gender === audience.forGender;
 }
 
+export type PeopleFilter = 'all' | 'male' | 'female' | 'de';
+
+/** The names to show, and separately those who may belong but are not marked male or female yet. */
+export function filterPeople<T extends Pick<ClassmateOption, 'gender' | 'isDirectEntry'>>(people: T[], audience: Audience, filter: PeopleFilter): { sure: T[]; unmarked: T[] } {
+  const gender = audience.forGender ?? (filter === 'male' || filter === 'female' ? filter : null);
+  const wanted = people.filter((person) => fitsAudience(person, { forGender: gender, directEntryOnly: audience.directEntryOnly || filter === 'de' }));
+  return gender ? { sure: wanted.filter((person) => person.gender), unmarked: wanted.filter((person) => !person.gender) } : { sure: wanted, unmarked: [] };
+}
+
 /** "Female", "DE male"... or "Everyone". */
 export function audienceLabel({ forGender, directEntryOnly }: Audience): string {
   if (!forGender) return directEntryOnly ? 'DE students' : 'Everyone';

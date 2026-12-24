@@ -20,7 +20,7 @@ export interface Audience {
 }
 
 export interface ClassmateOption extends Classmate {
-  /** Null until a class rep marks it. */
+  /** Null until the student or a class rep marks it. */
   gender: Gender | null;
   isDirectEntry: boolean;
 }
@@ -50,6 +50,8 @@ export interface StudentAwardCategory extends Audience {
 export interface StudentAwards extends AwardTimes {
   stage: AwardStage;
   meId: string | null;
+  /** Null when this student has not said yet; missing when there is nothing to ask. */
+  myGender?: Gender | null;
   categories: StudentAwardCategory[];
 }
 

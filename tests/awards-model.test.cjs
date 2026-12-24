@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { audienceLabel, bySection, fitsAudience, formatWhen, joinNames, matchesName, progress } = require('./load-ts.cjs')('src/features/awards/model/awards.ts');
+const { audienceLabel, bySection, filterPeople, fitsAudience, formatWhen, joinNames, matchesName, progress } = require('./load-ts.cjs')('src/features/awards/model/awards.ts');
 
 test('names are found by any part, in any order', () => {
   assert.ok(matchesName('Obinna Michael Agu', 'agu obin'));
@@ -27,4 +27,15 @@ test('male, female and DE awards only offer the right people; unmarked people st
   assert.equal(ids({ forGender: 'male', directEntryOnly: true }), 'ad');
   assert.equal(ids({ forGender: null, directEntryOnly: false }), 'abcd');
   assert.equal(audienceLabel({ forGender: 'female', directEntryOnly: true }), 'DE female');
+});
+
+test('the name list: the right people first, unmarked ones kept apart, and filters for open awards', () => {
+  const people = [['a', 'male', true], ['b', 'female', false], ['c', null, true], ['d', null, false]].map(([id, gender, isDirectEntry]) => ({ id, gender, isDirectEntry }));
+  const list = (audience, filter) => { const { sure, unmarked } = filterPeople(people, audience, filter); return [sure, unmarked].map((group) => group.map((person) => person.id).join('')); };
+  const anyone = { forGender: null, directEntryOnly: false };
+  assert.deepEqual(list(anyone, 'all'), ['abcd', '']);
+  assert.deepEqual(list(anyone, 'male'), ['a', 'cd']);
+  assert.deepEqual(list(anyone, 'de'), ['ac', '']);
+  // The award decides when it is for girls or boys, whatever filter was used before.
+  assert.deepEqual(list({ forGender: 'female', directEntryOnly: false }, 'male'), ['b', 'cd']);
 });

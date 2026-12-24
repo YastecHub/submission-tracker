@@ -9,6 +9,7 @@ export const getClassmates = async (token: string, signal?: AbortSignal) => (awa
 export const saveNomination = (token: string, categoryId: string, nomineeId: string | null) => api.put(`/api/awards/categories/${categoryId}/nomination`, { nomineeId }, as(token));
 export const saveOptOut = (token: string, categoryId: string, optedOut: boolean) => api.put(`/api/awards/categories/${categoryId}/opt-out`, { optedOut }, as(token));
 export const saveVote = (token: string, categoryId: string, finalistId: string | null) => api.put(`/api/awards/categories/${categoryId}/vote`, { finalistId }, as(token));
+export const saveMyGender = (token: string, gender: Gender) => api.put('/api/awards/me/gender', { gender }, as(token));
 export const suggestCategory = (token: string, text: string) => api.post('/api/awards/suggestions', { text }, as(token));
 
 const ADMIN = '/api/awards/admin';

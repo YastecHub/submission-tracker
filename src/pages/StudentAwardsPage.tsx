@@ -3,10 +3,10 @@ import axios from 'axios';
 import { useStudentAuth } from '../context/StudentAuthContext';
 import { useToast } from '../context/ToastContext';
 import { useRemoteData } from '../hooks/useRemoteData';
-import { getClassmates, saveNomination, saveOptOut, saveVote, suggestCategory } from '../features/awards/api/awards';
+import { getClassmates, saveMyGender, saveNomination, saveOptOut, saveVote, suggestCategory } from '../features/awards/api/awards';
 import NominateDialog from '../features/awards/components/NominateDialog';
 import { useStudentAwards } from '../features/awards/hooks/useStudentAwards';
-import { bySection, formatWhen, joinNames, progress } from '../features/awards/model/awards';
+import { bySection, formatWhen, joinNames, progress, type PeopleFilter } from '../features/awards/model/awards';
 import { shareWinner } from '../features/awards/model/winnerCard';
 import type { ClassmateOption, StudentAwardCategory, StudentAwards } from '../features/awards/model/types';
 
@@ -35,6 +35,7 @@ function Awards({ token }: { token: string }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [idea, setIdea] = useState('');
+  const [filter, setFilter] = useState<PeopleFilter>('all');
   // Votes show at once and save on their own, so a slow network never drops a quick tap.
   const [myVotes, setMyVotes] = useState<Record<string, string>>({});
   const [savingVotes, setSavingVotes] = useState<string[]>([]);
@@ -174,6 +175,20 @@ function Awards({ token }: { token: string }) {
         <div className="card-base h-64 mt-6 animate-pulse" aria-label="Loading the awards" />
       ) : data && stage !== 'setup' && (
         <>
+          {data.myGender === null && (stage === 'nominations' || stage === 'shortlist') && (
+            <section className="card-base p-4 mt-5 border-[color:var(--nx-accent)]" aria-labelledby="my-gender">
+              <h2 id="my-gender" className="font-semibold">Are you male or female?</h2>
+              <p className="text-sm text-muted mt-1">Just once. It puts your name in the right awards and keeps everyone&apos;s lists short.</p>
+              <div className="grid grid-cols-2 gap-2 mt-3">
+                {(['male', 'female'] as const).map((gender) => (
+                  <button key={gender} type="button" className="btn-secondary justify-center" disabled={busyId !== null}
+                    onClick={() => void save('my-gender', () => saveMyGender(token, gender), 'Thank you! Tapped the wrong one? Tell a class rep.')}>
+                    {gender === 'male' ? 'Male' : 'Female'}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           {counts && (stage === 'nominations' || stage === 'voting') && (
             <div className="mt-5 sticky top-16 z-20 bg-[color:var(--nx-bg)] py-2">
               <p className="text-sm font-medium">{counts.done} of {counts.total} {stage === 'voting' ? 'voted' : 'filled'} <span className="text-dim font-normal">· saved as you go, skip any you like</span></p>
@@ -212,6 +227,8 @@ function Awards({ token }: { token: string }) {
           classmates={classmates.data}
           meId={data?.meId ?? null}
           busy={busyId !== null}
+          filter={filter}
+          onFilter={setFilter}
           onClose={() => setOpenId(null)}
           onPick={(person) => void save(openCategory.id, () => saveNomination(token, openCategory.id, person?.id ?? null))}
           onOptOut={(optedOut) => void save(openCategory.id, () => saveOptOut(token, openCategory.id, optedOut), optedOut ? 'Done. Nominations for you here will not count.' : 'Done. People can nominate you here.')}

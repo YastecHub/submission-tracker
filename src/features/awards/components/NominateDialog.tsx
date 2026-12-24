@@ -1,23 +1,32 @@
 import { useMemo, useState } from 'react';
 import { useDialogFocus } from '../../../hooks/useDialogFocus';
-import { fitsAudience, matchesName } from '../model/awards';
+import { filterPeople, fitsAudience, matchesName, type PeopleFilter } from '../model/awards';
 import type { Classmate, ClassmateOption, StudentAwardCategory } from '../model/types';
 
+const FILTERS: Array<{ id: PeopleFilter; label: string }> = [{ id: 'all', label: 'All' }, { id: 'male', label: 'Male' }, { id: 'female', label: 'Female' }, { id: 'de', label: 'DE' }];
+
 /** Pick a classmate for one category. */
-export default function NominateDialog({ category, classmates, meId, busy, onPick, onOptOut, onClose }: {
+export default function NominateDialog({ category, classmates, meId, busy, filter, onFilter, onPick, onOptOut, onClose }: {
   category: StudentAwardCategory;
   classmates: ClassmateOption[] | null;
   meId: string | null;
   busy: boolean;
+  /** Kept by the page, so it stays the same from one category to the next. */
+  filter: PeopleFilter;
+  onFilter: (filter: PeopleFilter) => void;
   onPick: (person: Classmate | null) => void;
   onOptOut: (optedOut: boolean) => void;
   onClose: () => void;
 }) {
   const [search, setSearch] = useState('');
+  const [showUnmarked, setShowUnmarked] = useState(false);
   const panelRef = useDialogFocus(onClose);
-  const options = useMemo(() => (classmates ?? []).filter((person) => fitsAudience(person, category)), [classmates, category]);
-  const me = options.find((person) => person.id === meId);
-  const shown = options.filter((person) => person.id !== meId && matchesName(person.name, search));
+  const groups = useMemo(() => filterPeople((classmates ?? []).filter((person) => person.id !== meId), category, filter), [classmates, category, filter, meId]);
+  const me = classmates?.find((person) => person.id === meId && fitsAudience(person, category));
+  const shown = groups.sure.filter((person) => matchesName(person.name, search));
+  const unmarked = groups.unmarked.filter((person) => matchesName(person.name, search));
+  // Out of the way until needed: searching always looks through them too.
+  const unmarkedOpen = showUnmarked || !!search || !groups.sure.length;
   const limited = category.forGender !== null || category.directEntryOnly;
   const row = (person: Classmate, label = person.name) => (
     <li key={person.id}>
@@ -39,13 +48,31 @@ export default function NominateDialog({ category, classmates, meId, busy, onPic
           {limited && <p className="text-xs text-muted mt-1">For {category.directEntryOnly ? 'DE ' : ''}{category.forGender ? `${category.forGender} ` : ''}students only</p>}
           <label htmlFor="nominee-search" className="sr-only">Search for a classmate</label>
           <input id="nominee-search" type="search" className="input-base mt-3" placeholder="Search for a name" value={search} onChange={(event) => setSearch(event.target.value)} />
+          {!category.forGender && (
+            <div className="flex gap-1.5 mt-3" role="group" aria-label="Show">
+              {FILTERS.filter((item) => item.id !== 'de' || !category.directEntryOnly).map((item) => (
+                <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => { onFilter(item.id); setShowUnmarked(false); }}
+                  className={`flex-1 min-h-11 px-2 rounded-lg border text-sm ${filter === item.id ? 'border-[color:var(--nx-accent)] text-accent font-semibold' : 'border-nx text-muted'}`}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <ul className="flex-1 overflow-y-auto p-2">
           {!classmates ? <li className="p-3 text-sm text-muted">Loading the class list…</li> : (
             <>
               {me && matchesName(`${me.name} me myself`, search) && row(me, `Me (${me.name})`)}
               {shown.map((person) => row(person))}
-              {!shown.length && search && <li className="p-3 text-sm text-muted">{limited ? 'No one with that name in this group.' : 'No one with that name.'} Try just one part of it.</li>}
+              {unmarked.length > 0 && (unmarkedOpen ? (
+                <>
+                  <li className="px-3 pt-3 pb-1 text-xs text-dim">Not marked male or female yet</li>
+                  {unmarked.map((person) => row(person))}
+                </>
+              ) : (
+                <li><button type="button" className="w-full text-left min-h-11 px-3 py-2 text-sm text-accent hover:underline" onClick={() => setShowUnmarked(true)}>Can&apos;t find them? Show {unmarked.length} not marked yet</button></li>
+              ))}
+              {!shown.length && !unmarked.length && search && <li className="p-3 text-sm text-muted">{limited ? 'No one with that name in this group.' : 'No one with that name.'} Try just one part of it.</li>}
             </>
           )}
         </ul>
