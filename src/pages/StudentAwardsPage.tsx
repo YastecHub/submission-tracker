@@ -8,7 +8,7 @@ import NominateDialog from '../features/awards/components/NominateDialog';
 import { useStudentAwards } from '../features/awards/hooks/useStudentAwards';
 import { bySection, formatWhen, joinNames, progress } from '../features/awards/model/awards';
 import { shareWinner } from '../features/awards/model/winnerCard';
-import type { Classmate, StudentAwardCategory, StudentAwards } from '../features/awards/model/types';
+import type { ClassmateOption, StudentAwardCategory, StudentAwards } from '../features/awards/model/types';
 
 const HEADLINE: Record<StudentAwards['stage'], (awards: StudentAwards) => string> = {
   setup: () => 'The awards are coming soon.',
@@ -31,7 +31,7 @@ function Awards({ token }: { token: string }) {
   const { toast } = useToast();
   const { data: saved, loading, error, refresh } = useStudentAwards(token);
   const loadClassmates = useCallback((signal: AbortSignal) => getClassmates(token, signal), [token]);
-  const classmates = useRemoteData<Classmate[]>(loadClassmates, 0, saved?.stage === 'nominations');
+  const classmates = useRemoteData<ClassmateOption[]>(loadClassmates, 0, saved?.stage === 'nominations');
   const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [idea, setIdea] = useState('');
@@ -110,10 +110,10 @@ function Awards({ token }: { token: string }) {
   function body(category: StudentAwardCategory) {
     if (stage === 'nominations') {
       return (
-        <button type="button" onClick={() => setOpenId(category.id)} className="w-full text-left px-4 py-3 min-h-14 flex items-center justify-between gap-3 hover:bg-surface-2">
+        <button type="button" onClick={() => { setOpenId(category.id); void classmates.refresh(true); }} className="w-full text-left px-4 py-3 min-h-14 flex items-center justify-between gap-3 hover:bg-surface-2">
           <span className="min-w-0">
             <span className="block text-sm font-medium">{category.title}</span>
-            <span className={`block text-sm mt-0.5 ${category.nominee ? 'text-accent' : 'text-dim'}`}>{category.nominee?.name ?? 'Tap to nominate'}</span>
+            <span className={`block text-sm mt-0.5 ${category.nominee ? 'text-accent' : 'text-dim'}`}>{category.nominee?.name ?? (category.pickAgain ? "Your earlier pick isn't in this group. Tap to choose again" : 'Tap to nominate')}</span>
             {category.optedOut && <span className="block text-xs text-dim mt-0.5">You are left out of this one</span>}
           </span>
           <span aria-hidden="true" className={category.nominee ? 'text-success' : 'text-dim'}>{category.nominee ? '✓' : '›'}</span>
@@ -153,7 +153,7 @@ function Awards({ token }: { token: string }) {
     return (
       <div className="px-4 py-3 min-h-14 flex items-center justify-between gap-3">
         <p className="text-sm font-medium min-w-0">{category.title}</p>
-        {data?.meId && (
+        {category.forMe && (
           <button type="button" className="btn-ghost !py-2 text-xs shrink-0" disabled={busyId === category.id}
             onClick={() => void save(category.id, () => saveOptOut(token, category.id, !category.optedOut))}>
             {category.optedOut ? 'Left out. Undo' : 'Leave me out'}

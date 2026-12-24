@@ -1,4 +1,4 @@
-import type { StudentAwards } from './types';
+import type { Audience, ClassmateOption, StudentAwards } from './types';
 
 export function formatWhen(iso: string): string {
   return new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
@@ -24,6 +24,18 @@ export function progress(awards: StudentAwards): { done: number; total: number }
 export function matchesName(name: string, search: string): boolean {
   const target = name.toLowerCase();
   return search.toLowerCase().split(/\s+/).filter(Boolean).every((word) => target.includes(word));
+}
+
+/** Someone not marked male or female yet fits both, so nobody is missing. The server has the same rule. */
+export function fitsAudience(person: Pick<ClassmateOption, 'gender' | 'isDirectEntry'>, audience: Audience): boolean {
+  if (audience.directEntryOnly && !person.isDirectEntry) return false;
+  return !audience.forGender || !person.gender || person.gender === audience.forGender;
+}
+
+/** "Female", "DE male"... or "Everyone". */
+export function audienceLabel({ forGender, directEntryOnly }: Audience): string {
+  if (!forGender) return directEntryOnly ? 'DE students' : 'Everyone';
+  return directEntryOnly ? `DE ${forGender}` : forGender === 'male' ? 'Male' : 'Female';
 }
 
 export function joinNames(names: string[]): string {

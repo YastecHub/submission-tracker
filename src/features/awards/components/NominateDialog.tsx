@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useDialogFocus } from '../../../hooks/useDialogFocus';
-import { matchesName } from '../model/awards';
-import type { Classmate, StudentAwardCategory } from '../model/types';
+import { fitsAudience, matchesName } from '../model/awards';
+import type { Classmate, ClassmateOption, StudentAwardCategory } from '../model/types';
 
 /** Pick a classmate for one category. */
 export default function NominateDialog({ category, classmates, meId, busy, onPick, onOptOut, onClose }: {
   category: StudentAwardCategory;
-  classmates: Classmate[] | null;
+  classmates: ClassmateOption[] | null;
   meId: string | null;
   busy: boolean;
   onPick: (person: Classmate | null) => void;
@@ -15,8 +15,10 @@ export default function NominateDialog({ category, classmates, meId, busy, onPic
 }) {
   const [search, setSearch] = useState('');
   const panelRef = useDialogFocus(onClose);
-  const me = classmates?.find((person) => person.id === meId);
-  const shown = useMemo(() => (classmates ?? []).filter((person) => person.id !== meId && matchesName(person.name, search)), [classmates, meId, search]);
+  const options = useMemo(() => (classmates ?? []).filter((person) => fitsAudience(person, category)), [classmates, category]);
+  const me = options.find((person) => person.id === meId);
+  const shown = options.filter((person) => person.id !== meId && matchesName(person.name, search));
+  const limited = category.forGender !== null || category.directEntryOnly;
   const row = (person: Classmate, label = person.name) => (
     <li key={person.id}>
       <button type="button" disabled={busy} aria-pressed={category.nominee?.id === person.id} onClick={() => onPick(person)}
@@ -34,6 +36,7 @@ export default function NominateDialog({ category, classmates, meId, busy, onPic
             <h2 id="nominate-title" className="font-semibold leading-snug">{category.title}</h2>
             <button type="button" onClick={onClose} aria-label="Close" className="text-2xl leading-none text-muted min-w-11 min-h-11 -mt-2 -mr-2">&times;</button>
           </div>
+          {limited && <p className="text-xs text-muted mt-1">For {category.directEntryOnly ? 'DE ' : ''}{category.forGender ? `${category.forGender} ` : ''}students only</p>}
           <label htmlFor="nominee-search" className="sr-only">Search for a classmate</label>
           <input id="nominee-search" type="search" className="input-base mt-3" placeholder="Search for a name" value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
@@ -42,7 +45,7 @@ export default function NominateDialog({ category, classmates, meId, busy, onPic
             <>
               {me && matchesName(`${me.name} me myself`, search) && row(me, `Me (${me.name})`)}
               {shown.map((person) => row(person))}
-              {!shown.length && search && <li className="p-3 text-sm text-muted">No one with that name. Try just one part of it.</li>}
+              {!shown.length && search && <li className="p-3 text-sm text-muted">{limited ? 'No one with that name in this group.' : 'No one with that name.'} Try just one part of it.</li>}
             </>
           )}
         </ul>
@@ -50,7 +53,7 @@ export default function NominateDialog({ category, classmates, meId, busy, onPic
           {category.nominee
             ? <button type="button" className="btn-ghost !py-2 text-sm" disabled={busy} onClick={() => onPick(null)}>Clear my pick</button>
             : <span className="text-xs text-dim px-2">Nobody sees who you pick.</span>}
-          {meId && (
+          {category.forMe && (
             <button type="button" className="btn-ghost !py-2 text-sm" disabled={busy} onClick={() => onOptOut(!category.optedOut)}>
               {category.optedOut ? 'Let people nominate me here' : 'Leave me out of this one'}
             </button>

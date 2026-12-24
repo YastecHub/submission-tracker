@@ -11,11 +11,35 @@ export interface Classmate {
   name: string;
 }
 
-export interface StudentAwardCategory {
+export type Gender = 'male' | 'female';
+
+/** Who an award is for. */
+export interface Audience {
+  forGender: Gender | null;
+  directEntryOnly: boolean;
+}
+
+export interface ClassmateOption extends Classmate {
+  /** Null until a class rep marks it. */
+  gender: Gender | null;
+  isDirectEntry: boolean;
+}
+
+export interface AdminPerson extends ClassmateOption {
+  matricNumber: string;
+  /** False for an older entry that couldn't be matched to anyone in the class list file. */
+  inClassList: boolean;
+}
+
+export interface StudentAwardCategory extends Audience {
   id: string;
   section: string;
   title: string;
   nominee: Classmate | null;
+  /** The earlier pick is not in this award's group, so it no longer counts. */
+  pickAgain: boolean;
+  /** Whether this student could be nominated here. */
+  forMe: boolean;
   optedOut: boolean;
   finalists: Classmate[];
   myVote: string | null;
@@ -36,7 +60,7 @@ export interface AdminNominee {
   hidden: boolean;
 }
 
-export interface AdminAwardCategory {
+export interface AdminAwardCategory extends Audience {
   id: string;
   section: string;
   title: string;

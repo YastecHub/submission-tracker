@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { bySection, formatWhen, joinNames, matchesName, progress } = require('./load-ts.cjs')('src/features/awards/model/awards.ts');
+const { audienceLabel, bySection, fitsAudience, formatWhen, joinNames, matchesName, progress } = require('./load-ts.cjs')('src/features/awards/model/awards.ts');
 
 test('names are found by any part, in any order', () => {
   assert.ok(matchesName('Obinna Michael Agu', 'agu obin'));
@@ -18,4 +18,13 @@ test('sections keep their order, ties are joined, and times are in Lagos time', 
   assert.deepEqual(bySection([{ section: 'B' }, { section: 'A' }, { section: 'B' }]).map((group) => [group.section, group.items.length]), [['B', 2], ['A', 1]]);
   assert.equal(joinNames(['A', 'B', 'C']), 'A, B and C');
   assert.match(formatWhen('2026-12-25T11:00:00Z'), /25 Dec.*12:00 pm/i);
+});
+
+test('male, female and DE awards only offer the right people; unmarked people stay in both', () => {
+  const people = [['a', 'male', true], ['b', 'female', true], ['c', 'female', false], ['d', null, true]].map(([id, gender, isDirectEntry]) => ({ id, gender, isDirectEntry }));
+  const ids = (audience) => people.filter((person) => fitsAudience(person, audience)).map((person) => person.id).join('');
+  assert.equal(ids({ forGender: 'female', directEntryOnly: false }), 'bcd');
+  assert.equal(ids({ forGender: 'male', directEntryOnly: true }), 'ad');
+  assert.equal(ids({ forGender: null, directEntryOnly: false }), 'abcd');
+  assert.equal(audienceLabel({ forGender: 'female', directEntryOnly: true }), 'DE female');
 });

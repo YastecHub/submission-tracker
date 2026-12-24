@@ -8,9 +8,11 @@ import { useRemoteData } from '../hooks/useRemoteData';
 import {
   addCategory, approveFinalists, changeTimes, dismissSuggestion, editCategory, getAdminAwards, hideNominee, openNominations, revealAward, setFinalists,
 } from '../features/awards/api/awards';
-import { bySection, formatWhen, joinNames } from '../features/awards/model/awards';
-import type { AdminAwardCategory, AdminAwards, AwardTimes } from '../features/awards/model/types';
+import WhoIsWho from '../features/awards/components/WhoIsWho';
+import { audienceLabel, bySection, formatWhen, joinNames } from '../features/awards/model/awards';
+import type { AdminAwardCategory, AdminAwards, Audience, AwardTimes } from '../features/awards/model/types';
 
+const AUDIENCES: Audience[] = [false, true].flatMap((directEntryOnly) => ([null, 'male', 'female'] as const).map((forGender) => ({ forGender, directEntryOnly })));
 const MAX_FINALISTS = 6;
 const NOMINEES_AT_FIRST = 6;
 const TIMES: Array<{ key: keyof AwardTimes; label: string }> = [
@@ -67,6 +69,15 @@ function CategoryCard({ category, awards, busy, run }: { category: AdminAwardCat
           </button>
         )}
       </div>
+      {!category.isHidden && beforeVoting && (
+        <label className="flex items-center gap-2 text-xs text-dim mt-1">
+          For
+          <select className="bg-surface-2 border border-nx rounded-md px-2 min-h-8 text-xs text-muted" disabled={busy} value={audienceLabel(category)}
+            onChange={(event) => { const audience = AUDIENCES.find((item) => audienceLabel(item) === event.target.value); if (audience) void run(() => editCategory(category.id, audience)); }}>
+            {AUDIENCES.map((audience) => <option key={audienceLabel(audience)}>{audienceLabel(audience)}</option>)}
+          </select>
+        </label>
+      )}
       {category.isHidden ? <p className="text-sm text-dim mt-1">Removed. Students don&apos;t see it.</p> : stage === 'results' ? (
         category.winners
           ? <p className="text-accent font-semibold mt-1">{category.winners.length ? joinNames(category.winners) : 'No votes, so no winner'}</p>
@@ -139,7 +150,7 @@ export default function AwardsAdminPage() {
     nominations: { title: 'Nominations are open', text: `${awards.nominators} ${awards.nominators === 1 ? 'student has' : 'students have'} nominated so far. Closes ${formatWhen(awards.nominationsCloseAt)}.` },
     shortlist: awards.finalistsApproved
       ? { title: 'Finalists approved', text: `Voting opens by itself ${formatWhen(awards.votingOpensAt)}. You can still change finalists until then.` }
-      : { title: 'Check the finalists', text: `The four most nominated are ticked in each category. Change any you like, check the male, female and DE categories, then approve. Voting can't open until you do${lateApproval ? ', and its opening time has passed.' : '.'}` },
+      : { title: 'Check the finalists', text: `The four most nominated are ticked in each category. Mark anyone left as male or female below, change any finalists you like, then approve. Voting can't open until you do${lateApproval ? ', and its opening time has passed.' : '.'}` },
     voting: { title: 'Voting is open', text: `${awards.voters} ${awards.voters === 1 ? 'student has' : 'students have'} voted. Closes ${formatWhen(awards.votingClosesAt)}. Results stay hidden from everyone, reps included.` },
     results: { title: 'Awards night', text: 'Reveal winners one at a time, or all together. They appear on every phone straight away.' },
   }[awards.stage];
@@ -162,6 +173,8 @@ export default function AwardsAdminPage() {
               {awards.stage === 'results' && live.some((category) => !category.winners) && <button type="button" className="btn-secondary mt-4" disabled={busy} onClick={() => setConfirm('reveal')}>Reveal all remaining</button>}
               <TimesForm awards={awards} busy={busy} onSave={(times) => void run(() => changeTimes(times), 'Times saved.')} />
             </section>
+
+            {awards.stage !== 'voting' && awards.stage !== 'results' && <WhoIsWho onDone={() => void refresh(true)} />}
 
             {(awards.stage === 'setup' || awards.stage === 'nominations') && (
               <section className="card-base p-4 sm:p-5 mb-6" aria-labelledby="award-ideas">
