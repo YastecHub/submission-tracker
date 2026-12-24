@@ -50,6 +50,8 @@ const ElectionsAdminPage = React.lazy(() => import('./pages/ElectionsAdminPage')
 const ElectionAdminPage = React.lazy(() => import('./pages/ElectionAdminPage'));
 const StudentBirthdayPage = React.lazy(() => import('./pages/StudentBirthdayPage'));
 const BirthdaysAdminPage = React.lazy(() => import('./pages/BirthdaysAdminPage'));
+const StudentAwardsPage = React.lazy(() => import('./pages/StudentAwardsPage'));
+const AwardsAdminPage = React.lazy(() => import('./pages/AwardsAdminPage'));
 const ELECTION_STAFF = ['dev', 'electoral_committee'] as const;
 
 const enableAnalytics = import.meta.env.VITE_ENABLE_ANALYTICS === 'true';
@@ -84,6 +86,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               <Route path="tickets" element={<StudentTicketsPage />} />
               <Route path="payments" element={<StudentPaymentsPage />} />
               <Route path="birthday" element={<StudentBirthdayPage />} />
+              <Route path="awards" element={<StudentAwardsPage />} />
               <Route path="elections" element={<StudentElectionsPage />} />
               <Route path="elections/:id" element={<StudentElectionPage />} />
               <Route path="elections/:id/vote" element={<StudentBallotPage />} />
@@ -113,6 +116,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               }
             />
             <Route path="/dashboard/birthdays" element={<ProtectedRoute><BirthdaysAdminPage /></ProtectedRoute>} />
+            <Route path="/dashboard/awards" element={<ProtectedRoute><AwardsAdminPage /></ProtectedRoute>} />
             <Route path="/elections" element={<ProtectedRoute roles={ELECTION_STAFF}><ElectionsAdminPage /></ProtectedRoute>} />
             <Route path="/elections/:id" element={<ProtectedRoute roles={ELECTION_STAFF}><ElectionAdminPage /></ProtectedRoute>} />
             <Route

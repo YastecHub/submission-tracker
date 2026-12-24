@@ -1,0 +1,222 @@
+import { useCallback, useState, type FormEvent } from 'react';
+import axios from 'axios';
+import { useStudentAuth } from '../context/StudentAuthContext';
+import { useToast } from '../context/ToastContext';
+import { useRemoteData } from '../hooks/useRemoteData';
+import { getClassmates, saveNomination, saveOptOut, saveVote, suggestCategory } from '../features/awards/api/awards';
+import NominateDialog from '../features/awards/components/NominateDialog';
+import { useStudentAwards } from '../features/awards/hooks/useStudentAwards';
+import { bySection, formatWhen, joinNames, progress } from '../features/awards/model/awards';
+import { shareWinner } from '../features/awards/model/winnerCard';
+import type { Classmate, StudentAwardCategory, StudentAwards } from '../features/awards/model/types';
+
+const HEADLINE: Record<StudentAwards['stage'], (awards: StudentAwards) => string> = {
+  setup: () => 'The awards are coming soon.',
+  nominations: (awards) => `Pick a name for any category you like, yourself included. Nominations close ${formatWhen(awards.nominationsCloseAt)}.`,
+  shortlist: (awards) => `Nominations are closed and the finalists are being picked. Voting opens ${formatWhen(awards.votingOpensAt)}.`,
+  voting: (awards) => `One vote in each category. You can change it until voting closes ${formatWhen(awards.votingClosesAt)}.`,
+  results: () => 'Voting is closed. Winners appear here as they are revealed.',
+};
+
+function errorText(error: unknown): string {
+  return (axios.isAxiosError(error) && (error.response?.data as { error?: string } | undefined)?.error) || "That didn't save. Check your connection and try again.";
+}
+
+export default function StudentAwardsPage() {
+  const { token } = useStudentAuth();
+  return token ? <Awards token={token} /> : null;
+}
+
+function Awards({ token }: { token: string }) {
+  const { toast } = useToast();
+  const { data: saved, loading, error, refresh } = useStudentAwards(token);
+  const loadClassmates = useCallback((signal: AbortSignal) => getClassmates(token, signal), [token]);
+  const classmates = useRemoteData<Classmate[]>(loadClassmates, 0, saved?.stage === 'nominations');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [idea, setIdea] = useState('');
+  // Votes show at once and save on their own, so a slow network never drops a quick tap.
+  const [myVotes, setMyVotes] = useState<Record<string, string>>({});
+  const [savingVotes, setSavingVotes] = useState<string[]>([]);
+  const [sendingIdea, setSendingIdea] = useState(false);
+
+  async function save(categoryId: string, work: () => Promise<unknown>, done?: string) {
+    if (busyId) return;
+    setBusyId(categoryId);
+    try {
+      await work();
+      await refresh(true);
+      if (done) toast(done, 'success');
+      setOpenId(null);
+    } catch (caught) {
+      toast(errorText(caught), 'error');
+      void refresh(true);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function castVote(categoryId: string, finalistId: string) {
+    const before = myVotes[categoryId];
+    setMyVotes((votes) => ({ ...votes, [categoryId]: finalistId }));
+    setSavingVotes((ids) => [...ids, categoryId]);
+    try {
+      await saveVote(token, categoryId, finalistId);
+    } catch (caught) {
+      setMyVotes(({ [categoryId]: _failed, ...rest }) => (before ? { ...rest, [categoryId]: before } : rest));
+      toast(errorText(caught), 'error');
+      void refresh(true);
+    } finally {
+      setSavingVotes((ids) => ids.filter((id) => id !== categoryId));
+    }
+  }
+
+  async function sendIdea(event: FormEvent) {
+    event.preventDefault();
+    if (!idea.trim() || sendingIdea) return;
+    setSendingIdea(true);
+    try {
+      await suggestCategory(token, idea);
+      setIdea('');
+      toast('Sent to the class reps. Thank you!', 'success');
+    } catch (caught) {
+      toast(errorText(caught), 'error');
+    } finally {
+      setSendingIdea(false);
+    }
+  }
+
+  async function share(category: StudentAwardCategory) {
+    try {
+      if (await shareWinner(category.title, category.winners ?? []) === 'saved') toast('Picture saved. You can post it anywhere.', 'success');
+    } catch {
+      toast('The picture could not be made on this device.', 'error');
+    }
+  }
+
+  const data = saved && {
+    ...saved,
+    // A finalist removed since is ignored, so the category shows as not voted.
+    categories: saved.categories.map((category) => {
+      const vote = myVotes[category.id];
+      return vote && category.finalists.some((finalist) => finalist.id === vote) ? { ...category, myVote: vote } : category;
+    }),
+  };
+  const stage = data?.stage;
+  const counts = data ? progress(data) : null;
+  const shown = data?.categories.filter((category) => stage !== 'voting' || category.finalists.length > 0) ?? [];
+  const openCategory = stage === 'nominations' ? data?.categories.find((category) => category.id === openId) : undefined;
+
+  function body(category: StudentAwardCategory) {
+    if (stage === 'nominations') {
+      return (
+        <button type="button" onClick={() => setOpenId(category.id)} className="w-full text-left px-4 py-3 min-h-14 flex items-center justify-between gap-3 hover:bg-surface-2">
+          <span className="min-w-0">
+            <span className="block text-sm font-medium">{category.title}</span>
+            <span className={`block text-sm mt-0.5 ${category.nominee ? 'text-accent' : 'text-dim'}`}>{category.nominee?.name ?? 'Tap to nominate'}</span>
+            {category.optedOut && <span className="block text-xs text-dim mt-0.5">You are left out of this one</span>}
+          </span>
+          <span aria-hidden="true" className={category.nominee ? 'text-success' : 'text-dim'}>{category.nominee ? '✓' : '›'}</span>
+        </button>
+      );
+    }
+    if (stage === 'voting') {
+      return (
+        <fieldset className="px-4 py-4" disabled={savingVotes.includes(category.id)}>
+          <legend className="float-left w-full text-sm font-semibold mb-2">{category.title}</legend>
+          <div className="clear-both grid sm:grid-cols-2 gap-2">
+            {category.finalists.map((finalist) => (
+              <label key={finalist.id} className={`flex items-center gap-3 min-h-11 px-3 py-2 rounded-lg border text-sm cursor-pointer ${category.myVote === finalist.id ? 'border-[color:var(--nx-accent)] bg-[color:var(--nx-accent-soft)]' : 'border-nx hover:bg-surface-2'}`}>
+                <input type="radio" name={category.id} checked={category.myVote === finalist.id} className="accent-[color:var(--nx-accent)]"
+                  onChange={() => void castVote(category.id, finalist.id)} />
+                {finalist.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      );
+    }
+    if (stage === 'results') {
+      return (
+        <div className="px-4 py-3 min-h-14 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium">{category.title}</p>
+            <p className={`mt-0.5 ${category.winners?.length ? 'text-lg font-semibold text-accent' : 'text-sm text-dim'}`}>
+              {category.winners === null ? 'Not revealed yet' : category.winners.length ? joinNames(category.winners) : 'No winner this time'}
+            </p>
+          </div>
+          {!!category.winners?.length && <button type="button" className="btn-secondary !py-2 text-sm shrink-0" onClick={() => void share(category)}>Share</button>}
+        </div>
+      );
+    }
+    // Between nominations and voting, students can still quietly step out.
+    return (
+      <div className="px-4 py-3 min-h-14 flex items-center justify-between gap-3">
+        <p className="text-sm font-medium min-w-0">{category.title}</p>
+        {data?.meId && (
+          <button type="button" className="btn-ghost !py-2 text-xs shrink-0" disabled={busyId === category.id}
+            onClick={() => void save(category.id, () => saveOptOut(token, category.id, !category.optedOut))}>
+            {category.optedOut ? 'Left out. Undo' : 'Leave me out'}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <main className="max-w-3xl mx-auto px-4 py-8">
+      <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight"><span aria-hidden="true">🏆 </span>Class Nexium Awards</h1>
+      {data && <p className="text-sm text-muted mt-2 max-w-xl">{HEADLINE[data.stage](data)}</p>}
+
+      {error && !data ? (
+        <div role="alert" className="alert-danger mt-6">The awards could not be loaded. <button type="button" className="underline font-semibold" onClick={() => void refresh()}>Try again</button></div>
+      ) : loading && !data ? (
+        <div className="card-base h-64 mt-6 animate-pulse" aria-label="Loading the awards" />
+      ) : data && stage !== 'setup' && (
+        <>
+          {counts && (stage === 'nominations' || stage === 'voting') && (
+            <div className="mt-5 sticky top-16 z-20 bg-[color:var(--nx-bg)] py-2">
+              <p className="text-sm font-medium">{counts.done} of {counts.total} {stage === 'voting' ? 'voted' : 'filled'} <span className="text-dim font-normal">· saved as you go, skip any you like</span></p>
+              <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden mt-2" aria-hidden="true">
+                <div className="h-full bg-[color:var(--nx-accent)] transition-[width]" style={{ width: `${counts.total ? (counts.done / counts.total) * 100 : 0}%` }} />
+              </div>
+            </div>
+          )}
+          <div className="space-y-7 mt-5">
+            {bySection(shown).map(({ section, items }) => (
+              <section key={section} aria-label={section}>
+                <h2 className="text-base font-semibold mb-2">{section}</h2>
+                <ul className="card-base divide-y divide-[color:var(--nx-border)] overflow-hidden">
+                  {items.map((category) => <li key={category.id}>{body(category)}</li>)}
+                </ul>
+              </section>
+            ))}
+          </div>
+          {stage === 'nominations' && (
+            <form onSubmit={sendIdea} className="card-base p-4 sm:p-5 mt-8">
+              <label htmlFor="award-idea" className="font-semibold">Suggest a category</label>
+              <p className="text-sm text-muted mt-1">The class reps will see your idea, not your name.</p>
+              <div className="flex flex-col sm:flex-row gap-2 mt-3">
+                <input id="award-idea" className="input-base flex-1" maxLength={120} placeholder="e.g. Best Laugh" value={idea} onChange={(event) => setIdea(event.target.value)} />
+                <button type="submit" className="btn-secondary justify-center" disabled={sendingIdea || !idea.trim()}>{sendingIdea ? 'Sending…' : 'Send idea'}</button>
+              </div>
+            </form>
+          )}
+          <p className="text-xs text-dim mt-6">It&apos;s all cruise, there&apos;s no actual award 😂 Keep it playful and respectful.</p>
+        </>
+      )}
+
+      {openCategory && (
+        <NominateDialog
+          category={openCategory}
+          classmates={classmates.data}
+          meId={data?.meId ?? null}
+          busy={busyId !== null}
+          onClose={() => setOpenId(null)}
+          onPick={(person) => void save(openCategory.id, () => saveNomination(token, openCategory.id, person?.id ?? null))}
+          onOptOut={(optedOut) => void save(openCategory.id, () => saveOptOut(token, openCategory.id, optedOut), optedOut ? 'Done. Nominations for you here will not count.' : 'Done. People can nominate you here.')}
+        />
+      )}
+    </main>
+  );
+}

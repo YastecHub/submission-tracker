@@ -4,6 +4,7 @@ import DashboardCgpaCard from '../features/gpa/components/DashboardCgpaCard';
 import HomeElectionCard from '../features/elections/components/HomeElectionCard';
 import BirthdayHomeCards from '../features/birthdays/components/BirthdayHomeCards';
 import StudentPaymentsHomeCard from '../features/payments/components/StudentPaymentsHomeCard';
+import HomeAwardsCard from '../features/awards/components/HomeAwardsCard';
 import { GpaProvider } from '../features/gpa/hooks/GpaProvider';
 import { studentFirstName } from '../utils/studentName';
 
@@ -18,6 +19,8 @@ export default function StudentHomePage() {
         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight mt-1">Welcome, {firstName}</h1>
         <p className="text-sm text-muted mt-2">Your payments, GPA, elections and tickets in one place.</p>
       </section>
+
+      {token && <HomeAwardsCard token={token} />}
 
       {token && <StudentPaymentsHomeCard token={token} />}
 

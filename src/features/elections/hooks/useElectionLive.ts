@@ -7,6 +7,8 @@ type Listener = {
   onUpdate?: (update: LiveUpdate) => void;
   onVoted?: (event: { electionId: string; votedAt: string }) => void;
   onRemoved?: (event: { electionId: string }) => void;
+  /** The class awards changed (stage, finalists or a winner revealed). */
+  onAwards?: () => void;
   onConnection?: (connected: boolean) => void;
 };
 
@@ -38,6 +40,7 @@ function connect(token: string): Socket {
   next.on('election:update', (update: LiveUpdate) => listeners.forEach((listener) => listener.onUpdate?.(update)));
   next.on('election:voted', (event: { electionId: string; votedAt: string }) => listeners.forEach((listener) => listener.onVoted?.(event)));
   next.on('election:removed', (event: { electionId: string }) => listeners.forEach((listener) => listener.onRemoved?.(event)));
+  next.on('awards:changed', () => listeners.forEach((listener) => listener.onAwards?.()));
   socket = next;
   return next;
 }
@@ -54,6 +57,7 @@ export function useElectionLive(token: string | null, listener: Omit<Listener, '
       onUpdate: (update) => latest.current.onUpdate?.(update),
       onVoted: (event) => latest.current.onVoted?.(event),
       onRemoved: (event) => latest.current.onRemoved?.(event),
+      onAwards: () => latest.current.onAwards?.(),
       onConnection: setConnected,
     };
     listeners.add(entry);

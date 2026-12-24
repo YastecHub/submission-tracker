@@ -2,13 +2,14 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { canAccessElections } from '../features/auth/model/capabilities';
 
-export type DashboardSection = 'submissions' | 'payments' | 'ledger' | 'birthdays';
+export type DashboardSection = 'submissions' | 'payments' | 'ledger' | 'birthdays' | 'awards';
 
 const sections: Array<{ id: DashboardSection; label: string; to: string }> = [
   { id: 'submissions', label: 'Submissions', to: '/dashboard?section=submissions' },
   { id: 'payments', label: 'Payments', to: '/dashboard?section=payments' },
   { id: 'ledger', label: 'Ledger', to: '/dashboard?section=ledger' },
   { id: 'birthdays', label: 'Birthdays', to: '/dashboard/birthdays' },
+  { id: 'awards', label: 'Awards', to: '/dashboard/awards' },
 ];
 
 export default function DashboardSectionNav({
