@@ -1,12 +1,14 @@
 import { useCallback, useState, type FormEvent } from 'react';
 import axios from 'axios';
+import { useSearchParams } from 'react-router-dom';
 import { useStudentAuth } from '../context/StudentAuthContext';
 import { useToast } from '../context/ToastContext';
 import { useRemoteData } from '../hooks/useRemoteData';
 import { getClassmates, saveMyGender, saveNomination, saveOptOut, saveVote, suggestCategory } from '../features/awards/api/awards';
 import NominateDialog from '../features/awards/components/NominateDialog';
+import VotingFlow from '../features/awards/components/VotingFlow';
 import { useStudentAwards } from '../features/awards/hooks/useStudentAwards';
-import { bySection, formatWhen, joinNames, progress, type PeopleFilter } from '../features/awards/model/awards';
+import { bySection, formatWhen, joinNames, nextSection, progress, sectionLook, type PeopleFilter } from '../features/awards/model/awards';
 import { shareWinner } from '../features/awards/model/winnerCard';
 import type { ClassmateOption, StudentAwardCategory, StudentAwards } from '../features/awards/model/types';
 
@@ -14,7 +16,7 @@ const HEADLINE: Record<StudentAwards['stage'], (awards: StudentAwards) => string
   setup: () => 'The awards are coming soon.',
   nominations: (awards) => `Pick a name for any category you like, yourself included. Nominations close ${formatWhen(awards.nominationsCloseAt)}.`,
   shortlist: (awards) => `Nominations are closed and the finalists are being picked. Voting opens ${formatWhen(awards.votingOpensAt)}.`,
-  voting: (awards) => `One vote in each category. You can change it until voting closes ${formatWhen(awards.votingClosesAt)}.`,
+  voting: (awards) => `Voting closes ${formatWhen(awards.votingClosesAt)}.`,
   results: () => 'Voting is closed. Winners appear here as they are revealed.',
 };
 
@@ -40,6 +42,8 @@ function Awards({ token }: { token: string }) {
   const [myVotes, setMyVotes] = useState<Record<string, string>>({});
   const [savingVotes, setSavingVotes] = useState<string[]>([]);
   const [sendingIdea, setSendingIdea] = useState(false);
+  // In the address, so the phone's back button leaves voting instead of the awards.
+  const [params, setParams] = useSearchParams();
 
   async function save(categoryId: string, work: () => Promise<unknown>, done?: string) {
     if (busyId) return;
@@ -65,7 +69,8 @@ function Awards({ token }: { token: string }) {
       await saveVote(token, categoryId, finalistId);
     } catch (caught) {
       setMyVotes(({ [categoryId]: _failed, ...rest }) => (before ? { ...rest, [categoryId]: before } : rest));
-      toast(errorText(caught), 'error');
+      // They may be on the next category by now, so say which one.
+      toast(`${saved?.categories.find((category) => category.id === categoryId)?.title ?? 'Your vote'}: ${errorText(caught)}`, 'error');
       void refresh(true);
     } finally {
       setSavingVotes((ids) => ids.filter((id) => id !== categoryId));
@@ -106,6 +111,8 @@ function Awards({ token }: { token: string }) {
   const stage = data?.stage;
   const counts = data ? progress(data) : null;
   const shown = data?.categories.filter((category) => stage !== 'voting' || category.finalists.length > 0) ?? [];
+  const votingSection = stage === 'voting' ? bySection(shown).find((group) => group.section === params.get('vote')) : undefined;
+  const next = votingSection ? nextSection(shown, votingSection.section) : null;
   const openCategory = stage === 'nominations' ? data?.categories.find((category) => category.id === openId) : undefined;
 
   function body(category: StudentAwardCategory) {
@@ -119,22 +126,6 @@ function Awards({ token }: { token: string }) {
           </span>
           <span aria-hidden="true" className={category.nominee ? 'text-success' : 'text-dim'}>{category.nominee ? '✓' : '›'}</span>
         </button>
-      );
-    }
-    if (stage === 'voting') {
-      return (
-        <fieldset className="px-4 py-4" disabled={savingVotes.includes(category.id)}>
-          <legend className="float-left w-full text-sm font-semibold mb-2">{category.title}</legend>
-          <div className="clear-both grid sm:grid-cols-2 gap-2">
-            {category.finalists.map((finalist) => (
-              <label key={finalist.id} className={`flex items-center gap-3 min-h-11 px-3 py-2 rounded-lg border text-sm cursor-pointer ${category.myVote === finalist.id ? 'border-[color:var(--nx-accent)] bg-[color:var(--nx-accent-soft)]' : 'border-nx hover:bg-surface-2'}`}>
-                <input type="radio" name={category.id} checked={category.myVote === finalist.id} className="accent-[color:var(--nx-accent)]"
-                  onChange={() => void castVote(category.id, finalist.id)} />
-                {finalist.name}
-              </label>
-            ))}
-          </div>
-        </fieldset>
       );
     }
     if (stage === 'results') {
@@ -189,15 +180,43 @@ function Awards({ token }: { token: string }) {
               </div>
             </section>
           )}
-          {counts && (stage === 'nominations' || stage === 'voting') && (
+          {counts && stage === 'nominations' && (
             <div className="mt-5 sticky top-16 z-20 bg-[color:var(--nx-bg)] py-2">
-              <p className="text-sm font-medium">{counts.done} of {counts.total} {stage === 'voting' ? 'voted' : 'filled'} <span className="text-dim font-normal">· saved as you go, skip any you like</span></p>
+              <p className="text-sm font-medium">{counts.done} of {counts.total} filled <span className="text-dim font-normal">· saved as you go, skip any you like</span></p>
               <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden mt-2" aria-hidden="true">
                 <div className="h-full bg-[color:var(--nx-accent)] transition-[width]" style={{ width: `${counts.total ? (counts.done / counts.total) * 100 : 0}%` }} />
               </div>
             </div>
           )}
-          <div className="space-y-7 mt-5">
+          {stage === 'voting' && counts && (!counts.total ? <p className="card-base p-5 mt-6 text-sm text-muted">There are no finalists to vote for.</p> : (
+            <section className="mt-5" aria-labelledby="vote-intro">
+              <h2 id="vote-intro" className="text-xl font-semibold tracking-tight">{counts.done === counts.total ? 'All your votes are in 🎉' : counts.done ? 'Where to next?' : 'Who takes it home? Pick a category'}</h2>
+              <p className="text-sm text-muted mt-1">{counts.done === counts.total ? 'Open any category to see or change your votes.' : `${counts.done} of ${counts.total} voted. Nobody sees who you vote for.`}</p>
+              <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden mt-3" aria-hidden="true">
+                <div className="h-full bg-[color:var(--nx-accent)] transition-[width]" style={{ width: `${(counts.done / counts.total) * 100}%` }} />
+              </div>
+              <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-5">
+                {bySection(shown).map(({ section, items }) => {
+                  const voted = items.filter((category) => category.myVote).length;
+                  const { emoji, colour } = sectionLook(section);
+                  return (
+                    <li key={section} className="flex">
+                      <button type="button" onClick={() => setParams({ vote: section })}
+                        className={`w-full rounded-2xl p-2.5 pb-3 flex flex-col text-center border-2 transition duration-200 active:scale-95 ${voted === items.length ? 'border-[color:var(--nx-accent)]' : 'border-nx hover:border-[color:var(--nx-border-hover)]'} bg-surface`}>
+                        <span aria-hidden="true" className="relative w-full h-24 sm:h-28 rounded-xl grid place-items-center text-5xl" style={{ background: `linear-gradient(135deg, ${colour}, ${colour}55)` }}>
+                          {emoji}
+                          {voted === items.length && <span className="absolute -bottom-1.5 -right-1.5 w-8 h-8 rounded-full bg-[color:var(--nx-accent)] text-black text-base font-bold grid place-items-center">✓</span>}
+                        </span>
+                        <span className="w-full text-sm font-semibold leading-snug mt-2.5 break-words">{section}</span>
+                        <span className={`w-full text-xs mt-1 ${voted ? 'text-accent' : 'text-muted'}`}>{voted === items.length ? 'Done' : voted ? `${voted} of ${items.length} voted` : `${items.length} ${items.length === 1 ? 'award' : 'awards'}`}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+          {stage !== 'voting' && <div className="space-y-7 mt-5">
             {bySection(shown).map(({ section, items }) => (
               <section key={section} aria-label={section}>
                 <h2 className="text-base font-semibold mb-2">{section}</h2>
@@ -206,7 +225,7 @@ function Awards({ token }: { token: string }) {
                 </ul>
               </section>
             ))}
-          </div>
+          </div>}
           {stage === 'nominations' && (
             <form onSubmit={sendIdea} className="card-base p-4 sm:p-5 mt-8">
               <label htmlFor="award-idea" className="font-semibold">Suggest a category</label>
@@ -219,6 +238,11 @@ function Awards({ token }: { token: string }) {
           )}
           <p className="text-xs text-dim mt-6">It&apos;s all cruise, there&apos;s no actual award 😂 Keep it playful and respectful.</p>
         </>
+      )}
+
+      {data && votingSection && (
+        <VotingFlow key={votingSection.section} section={votingSection.section} categories={votingSection.items} next={next} closesAt={data.votingClosesAt} savingIds={savingVotes} onVote={(categoryId, finalistId) => void castVote(categoryId, finalistId)} 
+          onNext={() => next && setParams({ vote: next }, { replace: true })} onClose={() => setParams({}, { replace: true })} />
       )}
 
       {openCategory && (

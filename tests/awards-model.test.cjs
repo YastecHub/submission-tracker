@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { audienceLabel, bySection, filterPeople, fitsAudience, formatWhen, joinNames, matchesName, progress } = require('./load-ts.cjs')('src/features/awards/model/awards.ts');
+const { audienceLabel, avatarLook, bySection, filterPeople, fitsAudience, formatWhen, joinNames, matchesName, nextSection, nextToVote, progress } = require('./load-ts.cjs')('src/features/awards/model/awards.ts');
 
 test('names are found by any part, in any order', () => {
   assert.ok(matchesName('Obinna Michael Agu', 'agu obin'));
@@ -38,4 +38,23 @@ test('the name list: the right people first, unmarked ones kept apart, and filte
   assert.deepEqual(list(anyone, 'de'), ['ac', '']);
   // The award decides when it is for girls or boys, whatever filter was used before.
   assert.deepEqual(list({ forGender: 'female', directEntryOnly: false }, 'male'), ['b', 'cd']);
+});
+
+test('voting carries on from the next category without a vote, then comes back for skipped ones', () => {
+  const ballot = (...votes) => votes.map((myVote, index) => ({ id: `c${index}`, myVote }));
+  assert.equal(nextToVote(ballot('x', null, null), null).id, 'c1');
+  assert.equal(nextToVote(ballot(null, 'x', 'x'), 'c1').id, 'c0');
+  assert.equal(nextToVote(ballot('x', 'x'), null), null);
+});
+
+test('a person keeps the same stand-in picture in every category', () => {
+  assert.deepEqual(avatarLook('Ada Example'), avatarLook('ada example'));
+  assert.ok(new Set(['Ada', 'Bola', 'Chidi', 'Dayo', 'Efe'].map((name) => JSON.stringify(avatarLook(name)))).size > 1);
+});
+
+test('after a section, voting moves to the next one with votes left, never the same one', () => {
+  const awards = (...rows) => rows.map(([section, myVote]) => ({ section, myVote }));
+  assert.equal(nextSection(awards(['A', 'x'], ['B', 'x'], ['C', null]), 'A'), 'C');
+  assert.equal(nextSection(awards(['A', null], ['B', 'x'], ['C', 'x']), 'C'), 'A');
+  assert.equal(nextSection(awards(['A', null], ['B', 'x']), 'A'), null);
 });

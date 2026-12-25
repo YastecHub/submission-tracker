@@ -8,6 +8,7 @@ import { useRemoteData } from '../hooks/useRemoteData';
 import {
   addCategory, approveFinalists, changeTimes, dismissSuggestion, editCategory, getAdminAwards, hideNominee, openNominations, revealAward, setFinalists,
 } from '../features/awards/api/awards';
+import FinalistPhotos from '../features/awards/components/FinalistPhotos';
 import WhoIsWho from '../features/awards/components/WhoIsWho';
 import { audienceLabel, bySection, formatWhen, joinNames } from '../features/awards/model/awards';
 import type { AdminAwardCategory, AdminAwards, Audience, AwardTimes } from '../features/awards/model/types';
@@ -173,6 +174,8 @@ export default function AwardsAdminPage() {
               {awards.stage === 'results' && live.some((category) => !category.winners) && <button type="button" className="btn-secondary mt-4" disabled={busy} onClick={() => setConfirm('reveal')}>Reveal all remaining</button>}
               <TimesForm awards={awards} busy={busy} onSave={(times) => void run(() => changeTimes(times), 'Times saved.')} />
             </section>
+
+            {(awards.stage === 'shortlist' || awards.stage === 'voting') && !!awards.finalists?.length && <FinalistPhotos finalists={awards.finalists} onChanged={() => refresh(true)} />}
 
             {awards.stage !== 'voting' && awards.stage !== 'results' && <WhoIsWho onDone={() => void refresh(true)} />}
 

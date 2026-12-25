@@ -20,6 +20,40 @@ export function progress(awards: StudentAwards): { done: number; total: number }
   return { done: awards.categories.filter((category) => category.nominee).length, total: awards.categories.length };
 }
 
+/** The first category still without a vote, looking on from the given one and then from the top. */
+export function nextToVote<T extends { id: string; myVote: string | null }>(categories: T[], afterId: string | null): T | null {
+  const start = categories.findIndex((category) => category.id === afterId) + 1;
+  return [...categories.slice(start), ...categories.slice(0, start)].find((category) => !category.myVote) ?? null;
+}
+
+const SECTION_LOOKS: Record<string, { emoji: string; colour: string }> = {
+  'Fashion, Looks & Style': { emoji: '👗', colour: '#ec4899' },
+  'Social & Personality': { emoji: '😂', colour: '#f59e0b' },
+  'Class Personalities': { emoji: '🎭', colour: '#7c3aed' },
+  'Most Likely To...': { emoji: '🔮', colour: '#0ea5e9' },
+  'Pharmacy & Academics': { emoji: '💊', colour: '#10b981' },
+  'Special Recognition': { emoji: '🌟', colour: '#f43f5e' },
+};
+
+/** The picture and colour of a section; one added later by a rep gets the trophy. */
+export function sectionLook(section: string): { emoji: string; colour: string } {
+  return SECTION_LOOKS[section] ?? { emoji: '🏆', colour: '#6366f1' };
+}
+
+/** The next section with something left to vote for, looking on from the given one and then from the top. */
+export function nextSection<T extends { section: string; myVote: string | null }>(categories: T[], after: string): string | null {
+  const sections = bySection(categories);
+  const start = sections.findIndex((group) => group.section === after) + 1;
+  return [...sections.slice(start), ...sections.slice(0, start)].find((group) => group.section !== after && group.items.some((item) => !item.myVote))?.section ?? null;
+}
+
+/** Which stand-in picture a person gets, always the same for the same name. */
+export function avatarLook(name: string): { backdrop: number; skin: number; style: number } {
+  let hash = 7;
+  for (const letter of name.toLowerCase()) hash = (Math.imul(hash, 31) + letter.codePointAt(0)!) >>> 0;
+  return { backdrop: hash % 8, skin: (hash >>> 5) % 4, style: (hash >>> 9) % 5 };
+}
+
 /** Matches every word typed, in any order, so "agu obinna" finds "Obinna Michael Agu". */
 export function matchesName(name: string, search: string): boolean {
   const target = name.toLowerCase();

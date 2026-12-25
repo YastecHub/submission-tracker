@@ -11,6 +11,11 @@ export interface Classmate {
   name: string;
 }
 
+/** Without a photo (or if it can't load) a cartoon avatar is shown. */
+export interface Finalist extends Classmate {
+  photoUrl?: string | null;
+}
+
 export type Gender = 'male' | 'female';
 
 /** Who an award is for. */
@@ -41,7 +46,7 @@ export interface StudentAwardCategory extends Audience {
   /** Whether this student could be nominated here. */
   forMe: boolean;
   optedOut: boolean;
-  finalists: Classmate[];
+  finalists: Finalist[];
   myVote: string | null;
   /** Null until the award is revealed; empty when nobody voted. */
   winners: string[] | null;
@@ -78,5 +83,7 @@ export interface AdminAwards extends AwardTimes {
   nominators: number;
   voters: number;
   suggestions: Array<{ id: string; text: string }>;
+  /** Each finalist once, to add headshots. */
+  finalists?: Finalist[];
   categories: AdminAwardCategory[];
 }

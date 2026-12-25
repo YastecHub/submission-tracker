@@ -24,4 +24,6 @@ export const setFinalists = async (id: string, nomineeIds: string[]) => (await a
 export const hideNominee = async (id: string, nomineeId: string, hidden: boolean) => (await api.put<AdminAwards>(`${ADMIN}/categories/${id}/nominees/${nomineeId}`, { hidden })).data;
 export const getPeople = async (signal?: AbortSignal) => (await api.get<AdminPerson[]>(`${ADMIN}/people`, { signal })).data;
 export const markPerson = (id: string, input: { gender?: Gender | null; isDirectEntry?: boolean }) => api.put(`${ADMIN}/people/${id}`, input);
+export const savePhoto = (id: string, photo: File) => { const form = new FormData(); form.append('photo', photo); return api.put(`${ADMIN}/people/${id}/photo`, form); };
+export const removePhoto = (id: string) => api.delete(`${ADMIN}/people/${id}/photo`);
 export const dismissSuggestion = async (id: string) => (await api.delete<AdminAwards>(`${ADMIN}/suggestions/${id}`)).data;

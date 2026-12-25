@@ -41,13 +41,13 @@ export function canSendAsIs(file: { size: number; type: string }, width: number,
 
 const jpegName = (name: string) => `${(name || 'receipt').replace(/\.[^.]+$/, '') || 'receipt'}.jpg`;
 
-function canvasToJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
+export function canvasToJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not encode the picture'))), 'image/jpeg', JPEG_QUALITY);
   });
 }
 
-function whiteCanvas(width: number, height: number) {
+export function whiteCanvas(width: number, height: number) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -60,7 +60,7 @@ function whiteCanvas(width: number, height: number) {
 
 type Decoded = { source: CanvasImageSource; width: number; height: number; close: () => void };
 
-async function decodeImage(file: Blob): Promise<Decoded> {
+export async function decodeImage(file: Blob): Promise<Decoded> {
   if (typeof createImageBitmap === 'function') {
     try {
       const bitmap = await createImageBitmap(file);
