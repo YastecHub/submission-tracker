@@ -17,8 +17,17 @@ const HEADSHOTS: Record<string, string> = {
   'Uchechukwu Nsofor': '0dbde375cfcb',
   'Yasir Oladimeji Oyebo': '0f3a190106cb',
   'Jessica Chiamaka Onuegbu': '7274eb76395b',
-  'Favour Tinuola Odeleye': '6cc33a45a8cb',
   'Abdulateef Oluwadamilare Oyedeji': '6dab50f0f4a4',
+  'Esther Anuoluwapo Anifowose': '11a41d92bfa7',
+  'Esther Anifowose': '11a41d92bfa7',
+  'Khaleed Opeyemi Atunse': '28b4d59772c2',
+  'Khaleed Atunse': '28b4d59772c2',
+  'Daniel Dolapo Adegbite': '8a724886a41b',
+  'Daniel Adegbite': '8a724886a41b',
+  'Esther Owagoyi Silas-Alapa': '4813fcd634e8',
+  'Esther Silas-Alapa': '4813fcd634e8',
+  'Ademola Fogofoluwa Glory': '30c328b9deae',
+  'Favour Tinuola Odeleye': '8d22d7aaa5d4',
 };
 
 /** The same whatever order the names are written in. */
