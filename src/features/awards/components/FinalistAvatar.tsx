@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { avatarLook } from '../model/awards';
+import { headshotFor } from '../model/builtInHeadshots';
 
 const BACKDROPS = [['#7c3aed', '#3b0f7a'], ['#f59e0b', '#9a3412'], ['#10b981', '#065f46'], ['#0ea5e9', '#1e3a8a'], ['#ec4899', '#831843'], ['#f43f5e', '#7f1d1d'], ['#14b8a6', '#134e4a'], ['#6366f1', '#312e81']];
 const SKIN = ['#8d5524', '#6f4320', '#a9713f', '#5a3418'];
@@ -8,7 +9,8 @@ const HAIR = '#1c1210';
 /** The person's headshot. Without one: a cartoon, always the same for the same person, that doesn't read as male or female. */
 export default function FinalistAvatar({ name, photoUrl, className = '' }: { name: string; photoUrl?: string | null; className?: string }) {
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
-  if (photoUrl && photoUrl !== brokenUrl) return <img src={photoUrl} alt="" className={`object-cover bg-white/10 ${className}`} onError={() => setBrokenUrl(photoUrl)} />;
+  const url = headshotFor({ name, photoUrl });
+  if (url && url !== brokenUrl) return <img src={url} alt="" decoding="async" className={`object-cover bg-white/10 ${className}`} onError={() => setBrokenUrl(url)} />;
   const look = avatarLook(name);
   const [light, dark] = BACKDROPS[look.backdrop % BACKDROPS.length];
   const skin = SKIN[look.skin % SKIN.length];

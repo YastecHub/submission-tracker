@@ -58,3 +58,13 @@ test('after a section, voting moves to the next one with votes left, never the s
   assert.equal(nextSection(awards(['A', null], ['B', 'x'], ['C', 'x']), 'C'), 'A');
   assert.equal(nextSection(awards(['A', null], ['B', 'x']), 'A'), null);
 });
+
+test('built-in headshots exist, match the name in any order, and give way to an uploaded one', () => {
+  const { headshotFor } = require('./load-ts.cjs')('src/features/awards/model/builtInHeadshots.ts');
+  const url = headshotFor({ name: 'Boluwatife Oreoluwa Shaibu' });
+  assert.equal(headshotFor({ name: 'SHAIBU, Boluwatife Oreoluwa' }), url);
+  assert.equal(headshotFor({ name: 'Boluwatife Helen Oluwole' }), null);
+  assert.equal(headshotFor({ name: 'Boluwatife Oreoluwa Shaibu', photoUrl: 'https://x.test/a.jpg' }), 'https://x.test/a.jpg');
+  const source = require('node:fs').readFileSync('src/features/awards/model/builtInHeadshots.ts', 'utf8');
+  for (const [, file] of source.matchAll(/: '([0-9a-f]{12})'/g)) assert.ok(require('node:fs').existsSync(`public/headshots/${file}.webp`), file);
+});

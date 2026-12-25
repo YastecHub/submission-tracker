@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDialogFocus } from '../../../hooks/useDialogFocus';
 import { formatWhen, nextToVote, sectionLook } from '../model/awards';
+import { headshotFor } from '../model/builtInHeadshots';
 import type { StudentAwardCategory } from '../model/types';
 import FinalistAvatar from './FinalistAvatar';
 
@@ -65,6 +66,10 @@ export default function VotingFlow({ section, categories, next, closesAt, saving
     scrollRef.current?.scrollTo(0, 0);
     headingRef.current?.focus({ preventScroll: true });
   }, [currentId]);
+
+  // The next award's photos are fetched early, so they are there when it slides in.
+  const nextPhotos = following?.finalists.map(headshotFor).filter(Boolean).join(' ') ?? '';
+  useEffect(() => { for (const url of nextPhotos.split(' ').filter(Boolean)) new Image().src = url; }, [nextPhotos]);
 
   function pick(finalistId: string) {
     if (!current || current.myVote === finalistId || savingIds.includes(current.id)) return;

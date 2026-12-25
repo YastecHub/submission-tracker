@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useToast } from '../../../context/ToastContext';
 import { removePhoto, savePhoto } from '../api/awards';
 import { matchesName } from '../model/awards';
+import { headshotFor } from '../model/builtInHeadshots';
 import { prepareHeadshot } from '../model/headshot';
 import type { Finalist } from '../model/types';
 import FinalistAvatar from './FinalistAvatar';
@@ -12,9 +13,9 @@ export default function FinalistPhotos({ finalists, onChanged }: { finalists: Fi
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [savingIds, setSavingIds] = useState<string[]>([]);
-  const added = finalists.filter((person) => person.photoUrl).length;
+  const added = finalists.filter(headshotFor).length;
   // Those missing when the page opened come first; rows then stay put, so each photo appears where it was added.
-  const [hadPhoto] = useState(() => new Set(finalists.filter((person) => person.photoUrl).map((person) => person.id)));
+  const [hadPhoto] = useState(() => new Set(finalists.filter(headshotFor).map((person) => person.id)));
   const rows = finalists.filter((person) => matchesName(person.name, search)).sort((a, b) => Number(hadPhoto.has(a.id)) - Number(hadPhoto.has(b.id)));
 
   async function change(person: Finalist, work: () => Promise<unknown>) {
@@ -58,8 +59,8 @@ export default function FinalistPhotos({ finalists, onChanged }: { finalists: Fi
                 <FinalistAvatar name={person.name} photoUrl={person.photoUrl} className="w-14 h-14 rounded-xl shrink-0" />
                 <span className="flex-1 min-w-0 text-sm break-words">{person.name}</span>
                 {person.photoUrl && <button type="button" className="text-sm text-muted hover:underline min-h-11 px-1 disabled:opacity-50" disabled={saving} aria-label={`Remove ${person.name}'s photo`} onClick={() => void change(person, () => removePhoto(person.id))}>Remove</button>}
-                <label className={`${person.photoUrl ? 'btn-secondary' : 'btn-primary'} !py-2 min-h-11 text-sm shrink-0 cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[color:var(--nx-accent)] ${saving ? 'opacity-60 pointer-events-none' : ''}`}>
-                  {saving ? 'Saving…' : person.photoUrl ? 'Change' : 'Add photo'}
+                <label className={`${headshotFor(person) ? 'btn-secondary' : 'btn-primary'} !py-2 min-h-11 text-sm shrink-0 cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[color:var(--nx-accent)] ${saving ? 'opacity-60 pointer-events-none' : ''}`}>
+                  {saving ? 'Saving…' : headshotFor(person) ? 'Change' : 'Add photo'}
                   <input type="file" accept="image/*" className="sr-only" disabled={saving} aria-label={`Photo of ${person.name}`} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void upload(person, file); }} />
                 </label>
               </li>
