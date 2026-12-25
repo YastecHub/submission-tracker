@@ -33,8 +33,8 @@ export default function VotingFlow({ section, categories, next, closesAt, saving
 }) {
   // Null is the last screen, with this section's votes.
   const [currentId, setCurrentId] = useState<string | null>(() => nextToVote(categories, null)?.id ?? null);
-  // Opened from the last screen: one category to change, or a run through the skipped ones.
-  const [visit, setVisit] = useState<'one' | 'skipped' | null>(null);
+  // Opened from the last screen: looking through the votes to change some, or a run through the skipped ones.
+  const [visit, setVisit] = useState<'edit' | 'skipped' | null>(null);
   const [justVoted, setJustVoted] = useState(false);
   const panelRef = useDialogFocus(onClose);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -53,7 +53,7 @@ export default function VotingFlow({ section, categories, next, closesAt, saving
     setVisit(next);
     setCurrentId(id);
   }
-  const following = visit === 'one' ? undefined : categories.slice(index + 1).find((category) => visit !== 'skipped' || !category.myVote);
+  const following = categories.slice(index + 1).find((category) => visit !== 'skipped' || !category.myVote);
   const forward = () => go(following?.id ?? null, following ? visit : null);
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -79,7 +79,7 @@ export default function VotingFlow({ section, categories, next, closesAt, saving
     navigator.vibrate?.(15);
     setJustVoted(true);
     // Only a first vote moves on by itself: someone changing a vote may still be deciding.
-    if (firstTime && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) timer.current = setTimeout(forward, MOVE_ON_MS);
+    if (firstTime && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) timer.current = setTimeout(visit === 'edit' ? () => go(null) : forward, MOVE_ON_MS);
   }
 
   return (
@@ -131,7 +131,7 @@ export default function VotingFlow({ section, categories, next, closesAt, saving
                   const mine = category.finalists.find((finalist) => finalist.id === category.myVote);
                   return (
                     <li key={category.id}>
-                      <button type="button" onClick={() => go(category.id, 'one')} className="w-full text-left flex items-center gap-3 px-3 py-2.5 min-h-14 hover:bg-white/5">
+                      <button type="button" onClick={() => go(category.id, 'edit')} className="w-full text-left flex items-center gap-3 px-3 py-2.5 min-h-14 hover:bg-white/5">
                         {mine ? <FinalistAvatar name={mine.name} photoUrl={mine.photoUrl} className="w-10 h-10 rounded-lg shrink-0" /> : <span aria-hidden="true" className="w-10 h-10 rounded-lg shrink-0 border border-dashed border-white/40 grid place-items-center text-white/70">?</span>}
                         <span className="min-w-0 flex-1">
                           <span className="block text-xs text-white/70">{category.title}</span>
@@ -154,9 +154,10 @@ export default function VotingFlow({ section, categories, next, closesAt, saving
                 {justVoted ? CHEERS[index % CHEERS.length] : current.myVote ? 'You voted here. Tap another to change it.' : 'Tap your pick. Nobody sees who you vote for.'}
               </p>
               <div className="flex gap-2 mt-2">
-                {!visit && index > 0 && <button type="button" className="btn-secondary min-h-12 justify-center px-5" onClick={() => go(categories[index - 1].id)}>Back</button>}
-                <button type="button" className={`${current.myVote ? 'btn-primary' : 'btn-secondary'} min-h-12 flex-1 justify-center`} onClick={forward}>
-                  {visit === 'one' ? 'Back to my votes' : !current.myVote ? 'Skip' : following ? 'Next award' : 'See my votes'}
+                {index > 0 && <button type="button" className="btn-secondary min-h-12 justify-center px-5" onClick={() => go(categories[index - 1].id, visit)}>Back</button>}
+                {visit === 'edit' && following && <button type="button" className="btn-secondary min-h-12 flex-1 justify-center px-3" onClick={() => go(null)}>My votes</button>}
+                <button type="button" className={`${current.myVote || visit === 'edit' ? 'btn-primary' : 'btn-secondary'} min-h-12 flex-1 justify-center`} onClick={forward}>
+                  {visit === 'edit' ? (following ? 'Next' : 'My votes') : !current.myVote ? 'Skip' : following ? 'Next award' : 'See my votes'}
                 </button>
               </div>
             </>
