@@ -15,6 +15,10 @@ const HEADSHOTS: Record<string, string> = {
   'Adejuwon Emmanuel Ayomidimeji': 'f2506d242dec',
   'Ayomide Amisu': '0064332037f2',
   'Uchechukwu Nsofor': '0dbde375cfcb',
+  'Yasir Oladimeji Oyebo': '0f3a190106cb',
+  'Jessica Chiamaka Onuegbu': '7274eb76395b',
+  'Favour Tinuola Odeleye': '6cc33a45a8cb',
+  'Abdulateef Oluwadamilare Oyedeji': '6dab50f0f4a4',
 };
 
 /** The same whatever order the names are written in. */
