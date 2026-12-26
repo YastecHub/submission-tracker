@@ -39,7 +39,7 @@ function Awards({ token }: { token: string }) {
   const loadClassmates = useCallback((signal: AbortSignal) => getClassmates(token, signal), [token]);
   const classmates = useRemoteData<ClassmateOption[]>(loadClassmates, 0, saved?.stage === 'nominations');
   const [openId, setOpenId] = useState<string | null>(null);
-  const [cardFor, setCardFor] = useState<{ category: StudentAwardCategory; winner: Finalist } | null>(null);
+  const [cardFor, setCardFor] = useState<StudentAwardCategory | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [idea, setIdea] = useState('');
   const [filter, setFilter] = useState<PeopleFilter>('all');
@@ -139,13 +139,7 @@ function Awards({ token }: { token: string }) {
               {category.winners === null ? 'Not revealed yet' : category.winners.length ? joinNames(category.winners) : 'No winner this time'}
             </p>
           </div>
-          <span className="flex flex-col gap-1.5 shrink-0">
-            {winnersOf(category).map((winner, _index, all) => (
-              <button key={winner.id} type="button" className="btn-secondary !py-2 text-sm justify-center" onClick={() => setCardFor({ category, winner })}>
-                {all.length > 1 ? `${winner.name.split(' ')[0]}'s card` : 'See card'}
-              </button>
-            ))}
-          </span>
+          {!!category.winners?.length && <button type="button" className="btn-secondary !py-2 text-sm shrink-0" onClick={() => setCardFor(category)}>See card</button>}
         </div>
       );
     }
@@ -253,7 +247,7 @@ function Awards({ token }: { token: string }) {
           onNext={() => next && setParams({ vote: next }, { replace: true })} onClose={() => setParams({}, { replace: true })} />
       )}
 
-      {cardFor && <WinnerCardDialog section={cardFor.category.section} title={cardFor.category.title} winner={cardFor.winner} onClose={() => setCardFor(null)} />}
+      {cardFor && <WinnerCardDialog section={cardFor.section} title={cardFor.title} winners={winnersOf(cardFor)} onClose={() => setCardFor(null)} />}
 
       {openCategory && (
         <NominateDialog

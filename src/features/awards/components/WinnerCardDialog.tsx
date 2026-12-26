@@ -7,15 +7,15 @@ import { drawWinnerCard, winnerCaption, type CardStyle } from '../model/winnerCa
 const STYLES: Array<{ id: CardStyle; label: string }> = [{ id: 'colour', label: 'Colour' }, { id: 'gold', label: 'Black & gold' }];
 interface Card { file: File; url: string }
 
-/** Shows the winner's story card in two styles, ready to post. */
-export default function WinnerCardDialog({ section, title, winner, onClose }: { section: string; title: string; winner: Finalist; onClose: () => void }) {
+/** Shows the winner's story card in two styles, ready to post. A tied award has everyone on the same card. */
+export default function WinnerCardDialog({ section, title, winners, onClose }: { section: string; title: string; winners: Finalist[]; onClose: () => void }) {
   const { toast } = useToast();
   const panelRef = useDialogFocus(onClose);
   const [style, setStyle] = useState<CardStyle>('colour');
   const [cards, setCards] = useState<Partial<Record<CardStyle, Card>>>({});
   const [failed, setFailed] = useState(false);
   const urls = useRef<string[]>([]);
-  const caption = winnerCaption(title, winner);
+  const caption = winnerCaption(title, winners);
   const card = cards[style];
   const canShare = !!card && !!navigator.canShare?.({ files: [card.file] });
 
@@ -24,7 +24,7 @@ export default function WinnerCardDialog({ section, title, winner, onClose }: { 
     let closed = false;
     void (async () => {
       for (const { id } of STYLES) {
-        const file = await drawWinnerCard(id, section, title, winner);
+        const file = await drawWinnerCard(id, section, title, winners);
         if (closed) return;
         const url = URL.createObjectURL(file);
         urls.current.push(url);
@@ -53,7 +53,7 @@ export default function WinnerCardDialog({ section, title, winner, onClose }: { 
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/95" role="dialog" aria-modal="true" aria-label={`Winner card: ${title}, ${winner.name}`}>
+    <div className="fixed inset-0 z-50 bg-black/95" role="dialog" aria-modal="true" aria-label={`Winner card: ${title}`}>
       <div ref={panelRef} className="relative h-full max-w-md mx-auto px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col">
         <div className="flex items-center gap-2 mb-3">
           <div className="flex-1 grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/10" role="group" aria-label="Card style">

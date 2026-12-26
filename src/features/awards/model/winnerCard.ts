@@ -1,6 +1,7 @@
 import lightFont from '../assets/outfit-300.woff2?url';
 import boldFont from '../assets/outfit-700.woff2?url';
 import { messageFor } from './awardMessages';
+import { joinNames } from './awards';
 import { cutoutFor, headshotFor } from './builtInHeadshots';
 import type { Finalist } from './types';
 
@@ -15,6 +16,8 @@ const bold = (size: number) => `700 ${size}px "Nexium Award", Inter, system-ui, 
 
 type Context = CanvasRenderingContext2D;
 type Picture = HTMLImageElement | HTMLCanvasElement;
+/** A winner with their pictures. Two or more when an award is tied. */
+interface Star { winner: Finalist; cutout: Picture | null; photo: Picture | null }
 /** The winner picks: their category's colour with a black and white photo, or black and gold with a full-colour one. */
 export type CardStyle = 'colour' | 'gold';
 interface Theme { night: string; deep: string; bright: string; accent: string }
@@ -125,7 +128,7 @@ function background(context: Context, theme: Theme) {
 }
 
 /** Awards-night lighting: beams, flowing lines and gold dust, meeting at the ring. */
-function lights(context: Context, theme: Theme) {
+function lights(context: Context, theme: Theme, tied: boolean) {
   context.save();
   context.globalCompositeOperation = 'lighter';
   // Soft beams across the stage.
@@ -146,8 +149,8 @@ function lights(context: Context, theme: Theme) {
     context.restore();
   }
   // The ring lights up what is around it.
-  const halo = context.createRadialGradient(CENTRE, RING.y, RING.radius, CENTRE, RING.y, RING.radius + 230);
-  halo.addColorStop(0, `${theme.accent}a6`);
+  const halo = context.createRadialGradient(CENTRE, RING.y, tied ? 0 : RING.radius, CENTRE, RING.y, RING.radius + 230);
+  halo.addColorStop(0, tied ? `${theme.bright}99` : `${theme.accent}a6`);
   halo.addColorStop(0.3, `${theme.bright}80`);
   halo.addColorStop(1, `${theme.bright}00`);
   context.fillStyle = halo;
@@ -271,7 +274,7 @@ function initials(name: string): string {
   return `${words[0][0]}${words.length > 1 ? words[words.length - 1][0] : ''}`.toUpperCase();
 }
 
-function person(context: Context, winner: Finalist, theme: Theme, cutout: Picture | null, photo: Picture | null) {
+function person(context: Context, theme: Theme, { winner, cutout, photo }: Star) {
   const { y, radius } = RING;
   const disc = context.createLinearGradient(CENTRE, y - radius, CENTRE, y + radius);
   disc.addColorStop(0, theme.bright);
@@ -348,8 +351,17 @@ function awardTitle(context: Context, title: string, bottom: number, fill: strin
   if (tail) context.fillText(tail, CENTRE, y + 46);
 }
 
-function nameAndMessage(context: Context, title: string, winner: Finalist, nameFill: string, signFill: string | CanvasGradient) {
-  const name = fit(context, winner.name, bold, 120, 58, 950, 200, 1);
+/** One winner's name on up to two lines; when tied, a line each. */
+function nameLines(context: Context, stars: Star[]): { size: number; wrapped: string[] } {
+  if (stars.length === 1) return fit(context, stars[0].winner.name, bold, 120, 58, 950, 200, 1);
+  const wrapped = stars.map(({ winner }, index) => (index === stars.length - 1 ? `& ${winner.name}` : winner.name));
+  context.font = bold(100);
+  const widest = Math.max(...wrapped.map((line) => context.measureText(line).width));
+  return { size: Math.min(92, (100 * 950) / widest, 200 / stars.length), wrapped };
+}
+
+function nameAndMessage(context: Context, title: string, stars: Star[], nameFill: string, signFill: string | CanvasGradient) {
+  const name = nameLines(context, stars);
   context.save();
   context.shadowColor = 'rgba(0, 0, 0, 0.5)';
   context.shadowBlur = 24;
@@ -369,15 +381,29 @@ function nameAndMessage(context: Context, title: string, winner: Finalist, nameF
 }
 
 /** Option A: the winner breaks out of a gold ring, in the colour of their award's section. */
-function colourCard(context: Context, section: string, title: string, winner: Finalist, cutout: Picture | null, photo: Picture | null) {
+function colourCard(context: Context, section: string, title: string, stars: Star[]) {
   const theme = THEMES[section] ?? ANY_SECTION;
   background(context, theme);
-  lights(context, theme);
-  context.fillStyle = 'rgba(255, 255, 255, 0.72)';
-  roundText(context, 'CLASS NEXIUM  ✦  CHOSEN BY YOUR CLASSMATES  ✦  '.repeat(2), RING.radius + 74, 30);
-  person(context, winner, theme, cutout, photo);
+  lights(context, theme, stars.length > 1);
+  if (stars.length === 1) {
+    context.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    roundText(context, 'CLASS NEXIUM  ✦  CHOSEN BY YOUR CLASSMATES  ✦  '.repeat(2), RING.radius + 74, 30);
+    person(context, theme, stars[0]);
+  } else {
+    // A smaller ring each, side by side. Two are linked.
+    const width = stars.length === 2 ? 480 : 1030 / stars.length;
+    const scale = stars.length === 2 ? 0.7 : (width / 2 - 14) / (RING.radius + 45);
+    stars.forEach((star, index) => {
+      context.save();
+      context.translate(CENTRE + (index - (stars.length - 1) / 2) * width, RING.y + 10);
+      context.scale(scale, scale);
+      context.translate(-CENTRE, -RING.y);
+      person(context, theme, star);
+      context.restore();
+    });
+  }
   awardTitle(context, title, 418, IVORY);
-  nameAndMessage(context, title, winner, theme.accent, IVORY);
+  nameAndMessage(context, title, stars, theme.accent, IVORY);
   grain(context);
   pattern(context, theme, HEIGHT - 90);
 }
@@ -403,7 +429,7 @@ function flare(context: Context, x: number, y: number, radius: number, colour: s
 }
 
 /** Option B: black and gold, with the winner in full colour standing out of a gold frame. */
-function goldCard(context: Context, title: string, winner: Finalist, cutout: Picture | null, photo: Picture | null) {
+function goldCard(context: Context, title: string, stars: Star[]) {
   const back = context.createLinearGradient(0, 0, 0, HEIGHT);
   ([[0, '#120701'], [0.28, '#2b1303'], [0.5, '#0c0501'], [0.72, '#050302'], [1, '#050302']] as const).forEach(([at, colour]) => back.addColorStop(at, colour));
   context.fillStyle = back;
@@ -430,26 +456,42 @@ function goldCard(context: Context, title: string, winner: Finalist, cutout: Pic
   context.beginPath();
   context.roundRect(x - 22, y - 22, width + 44, height + 44, radius + 20);
   context.stroke();
-  context.save();
-  if (cutout) {
+  // When tied, everyone shares the frame: photos with a background get a column each, cut-outs stand together.
+  const column = width / stars.length;
+  // Two people without backgrounds stand shoulder to shoulder.
+  const pair = stars.length === 2 && stars.every((star) => star.cutout);
+  const middle = (index: number) => (pair ? CENTRE + (index ? 190 : -190) : x + column * (index + 0.5));
+  stars.forEach(({ winner, cutout, photo }, index) => {
+    if (cutout) return;
+    context.save();
+    frame();
+    context.clip();
+    if (photo) {
+      context.beginPath();
+      context.rect(x + column * index, y, column, height);
+      context.clip();
+      cover(context, photo, x + column * index, y, column, height);
+    } else {
+      context.fillStyle = '#2a1303';
+      const size = Math.min(330, column * 0.5);
+      context.font = bold(size);
+      context.fillText(initials(winner.name), middle(index), y + height / 2 + size * 0.35);
+    }
+    context.restore();
+  });
+  const scale = stars.length === 1 ? 1.16 : pair ? 1.04 : 1.8 / (stars.length + 0.1);
+  stars.forEach(({ cutout }, index) => {
+    if (!cutout) return;
+    context.save();
     // Square at the top so the head can come out over the frame, rounded at the bottom.
     context.beginPath();
     context.roundRect(x, 300, width, y + height - 300, [0, 0, radius, radius]);
     context.clip();
     context.shadowColor = 'rgba(0, 0, 0, 0.5)';
     context.shadowBlur = 46;
-    const scale = 1.16;
-    context.drawImage(cutout, CENTRE - (cutout.width * scale) / 2, y - 125, cutout.width * scale, cutout.height * scale);
-  } else if (photo) {
-    frame();
-    context.clip();
-    cover(context, photo, x, y, width, height);
-  } else {
-    context.fillStyle = '#2a1303';
-    context.font = bold(330);
-    context.fillText(initials(winner.name), CENTRE, y + height / 2 + 115);
-  }
-  context.restore();
+    context.drawImage(cutout, middle(index) - (cutout.width * scale) / 2, y + height - 763 * scale, cutout.width * scale, cutout.height * scale);
+    context.restore();
+  });
   context.save();
   frame();
   context.clip();
@@ -461,17 +503,20 @@ function goldCard(context: Context, title: string, winner: Finalist, cutout: Pic
   context.restore();
 
   awardTitle(context, title, 440, goldText(context, 160, 920));
-  nameAndMessage(context, title, winner, '#ffffff', goldText(context, 340, 740));
+  nameAndMessage(context, title, stars, '#ffffff', goldText(context, 340, 740));
   flare(context, CENTRE, 1850, 620, '#f2a53a', 0.8, 0.11);
   flare(context, CENTRE, 1850, 420, '#fff0b3', 1, 0.012);
   grain(context);
 }
 
 /** Draws the story for one award, in the style the winner picked. */
-export async function drawWinnerCard(style: CardStyle, section: string, title: string, winner: Finalist): Promise<File> {
-  const [cutout, photo] = await Promise.all([
-    loadImage(cutoutFor(winner)),
-    loadImage(headshotFor(winner)?.replace('w_480,h_480', 'w_860,h_860') ?? null),
+export async function drawWinnerCard(style: CardStyle, section: string, title: string, winners: Finalist[]): Promise<File> {
+  const shade = style === 'colour' ? blackAndWhite : (image: HTMLImageElement | null) => image;
+  const [stars] = await Promise.all([
+    Promise.all(winners.map(async (winner): Promise<Star> => {
+      const [cutout, photo] = await Promise.all([loadImage(cutoutFor(winner)), loadImage(headshotFor(winner)?.replace('w_480,h_480', 'w_860,h_860') ?? null)]);
+      return { winner, cutout: shade(cutout), photo: shade(photo) };
+    })),
     loadFonts(),
   ]);
   const canvas = document.createElement('canvas');
@@ -479,14 +524,14 @@ export async function drawWinnerCard(style: CardStyle, section: string, title: s
   canvas.height = HEIGHT;
   const context = canvas.getContext('2d')!;
   context.textAlign = 'center';
-  if (style === 'gold') goldCard(context, title, winner, cutout, photo);
-  else colourCard(context, section, title, winner, blackAndWhite(cutout), blackAndWhite(photo));
+  if (style === 'gold') goldCard(context, title, stars);
+  else colourCard(context, section, title, stars);
   masthead(context);
   const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((made) => (made ? resolve(made) : reject(new Error('No picture'))), 'image/jpeg', 0.93));
   return new File([blob], 'class-nexium-award.jpg', { type: 'image/jpeg' });
 }
 
 /** Text to post with the picture. */
-export function winnerCaption(title: string, winner: Finalist): string {
-  return `${title}: ${winner.name} 🏆\n\n${messageFor(title)}\n\nWith love, Class Nexium 💜\nClass Nexium End of Year Award 2026`;
+export function winnerCaption(title: string, winners: Finalist[]): string {
+  return `${title}: ${joinNames(winners.map((winner) => winner.name))} 🏆\n\n${messageFor(title)}\n\nWith love, Class Nexium 💜\nClass Nexium End of Year Award 2026`;
 }
