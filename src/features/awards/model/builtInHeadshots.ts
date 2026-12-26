@@ -1,5 +1,6 @@
 /**
  * Headshots that ship with the app (public/headshots, 480px WebP): name to file.
+ * Each also has the person cut out of their background in public/headshots/cutout, for the winner cards.
  * One added on the awards admin page is used instead of these.
  */
 const HEADSHOTS: Record<string, string> = {
@@ -40,4 +41,9 @@ const FILES = new Map(Object.entries(HEADSHOTS).map(([name, file]) => [nameKey(n
 /** The picture to show for a finalist; null means the cartoon avatar. */
 export function headshotFor(person: { name: string; photoUrl?: string | null }): string | null {
   return person.photoUrl || (FILES.get(nameKey(person.name)) ?? null);
+}
+
+/** The person without their background, for the winner cards. Null for a photo added on the admin page. */
+export function cutoutFor(person: { name: string; photoUrl?: string | null }): string | null {
+  return person.photoUrl ? null : headshotFor(person)?.replace('/headshots/', '/headshots/cutout/') ?? null;
 }

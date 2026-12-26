@@ -17,7 +17,7 @@ export default function HomeAwardsCard({ token }: { token: string }) {
   const active = data.stage === 'nominations' || data.stage === 'voting';
   return (
     <section className={`card-base p-5 sm:p-6 mb-8 ${active ? 'border-[color:var(--nx-accent)]' : ''}`} aria-labelledby="home-awards-heading">
-      <h2 id="home-awards-heading" className="text-xl font-semibold"><span aria-hidden="true">🏆 </span>Class Nexium Awards</h2>
+      <h2 id="home-awards-heading" className="text-xl font-semibold"><span aria-hidden="true">🏆 </span>Class Nexium End of Year Award</h2>
       <p className="text-sm text-muted mt-1">{text.line}</p>
       <Link to="/student/awards" className={`${active && done < total ? 'btn-primary' : 'btn-secondary'} mt-4 w-full sm:w-auto justify-center !py-2.5`}>{text.action}</Link>
     </section>

@@ -66,5 +66,22 @@ test('built-in headshots exist, match the name in any order, and give way to an 
   assert.equal(headshotFor({ name: 'Boluwatife Helen Oluwole' }), null);
   assert.equal(headshotFor({ name: 'Boluwatife Oreoluwa Shaibu', photoUrl: 'https://x.test/a.jpg' }), 'https://x.test/a.jpg');
   const source = require('node:fs').readFileSync('src/features/awards/model/builtInHeadshots.ts', 'utf8');
-  for (const [, file] of source.matchAll(/: '([0-9a-f]{12})'/g)) assert.ok(require('node:fs').existsSync(`public/headshots/${file}.webp`), file);
+  for (const [, file] of source.matchAll(/: '([0-9a-f]{12})'/g)) {
+    assert.ok(require('node:fs').existsSync(`public/headshots/${file}.webp`), file);
+    assert.ok(require('node:fs').existsSync(`public/headshots/cutout/${file}.webp`), `cut-out of ${file}`);
+  }
+});
+
+test('every award has its own message on the winner card, and new awards get a general one', () => {
+  const { messageFor } = require('./load-ts.cjs')('src/features/awards/model/awardMessages.ts');
+  const general = messageFor('Best Laugh');
+  const starts = {
+    'Most Well-Dressed Male': 'You make a regular', 'Most Sociable & Most Popular Female': 'You know everybody', 'Most Valuable Person': 'Take you out',
+    'Most Likely to Become a Professional Athlete': 'Discipline', 'Most Likely to Say "I\'m Not Reading" and Still Pass': 'You said you were not', 'Most Likely to Be Famous in the Pharmacy World': 'One day',
+    'Most Likely to Become a Lecturer': 'You explain', 'Most Likely to Have It Out With a Lecturer': 'You speak up', 'Most Likely to Become PANS President Someday': 'You already lead',
+    'Most Likely to Disappear After Graduation and Return Successful': 'Go quietly', 'Most Likely to Become a Renowned Pharmacist': 'Your care', 'Most Likely to Be the BGS': 'We see the late',
+    'Most Likely to Become a Pharmaceutical Entrepreneur': 'You see a business', 'Most Involved and Influential DE Student (Male)': 'You joined us', 'Class Ghost': 'We hardly',
+  };
+  for (const [title, start] of Object.entries(starts)) assert.ok(messageFor(title).startsWith(start), title);
+  for (const title of ['Most Fashionable Male', 'Most Physically Attractive Female', 'Funniest Person in Class', 'Most Approachable', 'Most Dramatic', 'Most Likely to Have an Answer for Everything', 'Most Likely to Become a Celebrity', "Most Likely to Know Everybody's Gist", 'Most Likely to Get Married First', 'Most Likely to Travel Around the World', 'Most Likely to Sly You', 'Most Likely to Become a Politician', 'Most Supportive Coursemate', 'Most Dependable', 'Most Outstanding Personality']) assert.notEqual(messageFor(title), general, title);
 });

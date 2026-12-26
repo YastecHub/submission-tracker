@@ -5,12 +5,13 @@ import { useStudentAuth } from '../context/StudentAuthContext';
 import { useToast } from '../context/ToastContext';
 import { useRemoteData } from '../hooks/useRemoteData';
 import { getClassmates, saveMyGender, saveNomination, saveOptOut, saveVote, suggestCategory } from '../features/awards/api/awards';
+import FinalistAvatar from '../features/awards/components/FinalistAvatar';
 import NominateDialog from '../features/awards/components/NominateDialog';
 import VotingFlow from '../features/awards/components/VotingFlow';
+import WinnerCardDialog from '../features/awards/components/WinnerCardDialog';
 import { useStudentAwards } from '../features/awards/hooks/useStudentAwards';
 import { bySection, formatWhen, joinNames, nextSection, progress, sectionLook, type PeopleFilter } from '../features/awards/model/awards';
-import { shareWinner } from '../features/awards/model/winnerCard';
-import type { ClassmateOption, StudentAwardCategory, StudentAwards } from '../features/awards/model/types';
+import type { ClassmateOption, Finalist, StudentAwardCategory, StudentAwards } from '../features/awards/model/types';
 
 const HEADLINE: Record<StudentAwards['stage'], (awards: StudentAwards) => string> = {
   setup: () => 'The awards are coming soon.',
@@ -19,6 +20,9 @@ const HEADLINE: Record<StudentAwards['stage'], (awards: StudentAwards) => string
   voting: (awards) => `Voting closes ${formatWhen(awards.votingClosesAt)}.`,
   results: () => 'Voting is closed. Winners appear here as they are revealed.',
 };
+
+/** The winners with their photos, which come with the finalists. */
+const winnersOf = (category: StudentAwardCategory): Finalist[] => (category.winners ?? []).map((name) => category.finalists.find((finalist) => finalist.name === name) ?? { id: name, name });
 
 function errorText(error: unknown): string {
   return (axios.isAxiosError(error) && (error.response?.data as { error?: string } | undefined)?.error) || "That didn't save. Check your connection and try again.";
@@ -35,6 +39,7 @@ function Awards({ token }: { token: string }) {
   const loadClassmates = useCallback((signal: AbortSignal) => getClassmates(token, signal), [token]);
   const classmates = useRemoteData<ClassmateOption[]>(loadClassmates, 0, saved?.stage === 'nominations');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [cardFor, setCardFor] = useState<{ category: StudentAwardCategory; winner: Finalist } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [idea, setIdea] = useState('');
   const [filter, setFilter] = useState<PeopleFilter>('all');
@@ -92,14 +97,6 @@ function Awards({ token }: { token: string }) {
     }
   }
 
-  async function share(category: StudentAwardCategory) {
-    try {
-      if (await shareWinner(category.title, category.winners ?? []) === 'saved') toast('Picture saved. You can post it anywhere.', 'success');
-    } catch {
-      toast('The picture could not be made on this device.', 'error');
-    }
-  }
-
   const data = saved && {
     ...saved,
     // A finalist removed since is ignored, so the category shows as not voted.
@@ -130,14 +127,25 @@ function Awards({ token }: { token: string }) {
     }
     if (stage === 'results') {
       return (
-        <div className="px-4 py-3 min-h-14 flex items-center justify-between gap-3">
-          <div className="min-w-0">
+        <div className="px-4 py-3 min-h-14 flex items-center gap-3">
+          {winnersOf(category).length > 0 && (
+            <span className="flex shrink-0 -space-x-6">
+              {winnersOf(category).map((winner) => <FinalistAvatar key={winner.id} name={winner.name} photoUrl={winner.photoUrl} className="w-14 h-14 rounded-full border-2 border-[color:var(--nx-accent)]" />)}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">{category.title}</p>
-            <p className={`mt-0.5 ${category.winners?.length ? 'text-lg font-semibold text-accent' : 'text-sm text-dim'}`}>
+            <p className={`mt-0.5 ${category.winners?.length ? 'text-base sm:text-lg leading-snug font-semibold text-accent' : 'text-sm text-dim'}`}>
               {category.winners === null ? 'Not revealed yet' : category.winners.length ? joinNames(category.winners) : 'No winner this time'}
             </p>
           </div>
-          {!!category.winners?.length && <button type="button" className="btn-secondary !py-2 text-sm shrink-0" onClick={() => void share(category)}>Share</button>}
+          <span className="flex flex-col gap-1.5 shrink-0">
+            {winnersOf(category).map((winner, _index, all) => (
+              <button key={winner.id} type="button" className="btn-secondary !py-2 text-sm justify-center" onClick={() => setCardFor({ category, winner })}>
+                {all.length > 1 ? `${winner.name.split(' ')[0]}'s card` : 'See card'}
+              </button>
+            ))}
+          </span>
         </div>
       );
     }
@@ -157,7 +165,7 @@ function Awards({ token }: { token: string }) {
 
   return (
     <main className="max-w-3xl mx-auto px-4 py-8">
-      <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight"><span aria-hidden="true">🏆 </span>Class Nexium Awards</h1>
+      <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight"><span aria-hidden="true">🏆 </span>Class Nexium End of Year Award</h1>
       {data && <p className="text-sm text-muted mt-2 max-w-xl">{HEADLINE[data.stage](data)}</p>}
 
       {error && !data ? (
@@ -244,6 +252,8 @@ function Awards({ token }: { token: string }) {
         <VotingFlow key={votingSection.section} section={votingSection.section} categories={votingSection.items} next={next} closesAt={data.votingClosesAt} savingIds={savingVotes} onVote={(categoryId, finalistId) => void castVote(categoryId, finalistId)} 
           onNext={() => next && setParams({ vote: next }, { replace: true })} onClose={() => setParams({}, { replace: true })} />
       )}
+
+      {cardFor && <WinnerCardDialog section={cardFor.category.section} title={cardFor.category.title} winner={cardFor.winner} onClose={() => setCardFor(null)} />}
 
       {openCategory && (
         <NominateDialog
