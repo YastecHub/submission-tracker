@@ -28,6 +28,8 @@ const HEADSHOTS: Record<string, string> = {
   'Esther Silas-Alapa': '4813fcd634e8',
   'Ademola Fogofoluwa Glory': '30c328b9deae',
   'Favour Tinuola Odeleye': '8d22d7aaa5d4',
+  'Manuella Anu-Adedipupo Odimayo': '84a10b8083f7',
+  'Osinubi Kehinde Paul': 'fa9415ace502',
 };
 
 /** The same whatever order the names are written in. */
